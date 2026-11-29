@@ -112,7 +112,10 @@ namespace uwp_shader_share
 		std::set<std::string> read_sent(const game_set& g)
 		{
 			std::set<std::string> sent;
-			const std::string text = fs::file(g.root + "/gvshare_sent.txt").to_string();
+			// (fs::file::to_string() on a file that did not open is a fatal error in RPCS3: always check first)
+			std::string text;
+			if (fs::file f{g.root + "/gvshare_sent.txt"})
+				text = f.to_string();
 			usz start = 0;
 			while (start < text.size())
 			{
@@ -200,7 +203,9 @@ namespace uwp_shader_share
 					const std::string name = prefix + e.name;
 					if (sent.count(name) || !std::regex_match(name, pipes ? c_pipe_re : c_raw_re))
 						continue;
-					const std::string data = fs::file(dir + "/" + e.name).to_string();
+					std::string data;
+					if (fs::file f{dir + "/" + e.name})
+						data = f.to_string();
 					if (data.empty())
 						continue;
 					put_entry(pack, name, data);
