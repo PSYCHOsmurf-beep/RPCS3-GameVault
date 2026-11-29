@@ -244,7 +244,7 @@ namespace uwp_shader_share
 			ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
 		g.set = cls + "-" + version;
 		if (!std::regex_match(g.game, std::regex(R"(^[A-Z]{4}[0-9]{5}/[A-Za-z0-9._+\-]{1,120}$)")) ||
-			!std::regex_match(g.set, std::regex(R"(^[a-z0-9_]{1,24}-v[0-9]{1,3}$)")))
+			!std::regex_match(g.set, std::regex(R"(^[a-z0-9_]{1,24}-v[0-9]{1,3}(\.[0-9]{1,3})?$)")))
 		{
 			gvs_log.notice("Shader sharing: %s / %s is not a game we share for", g.game, g.set);
 			return;
