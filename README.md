@@ -123,6 +123,12 @@ server filters them again. The server doesn't store IP addresses. Reinstalling t
 anonymous ID and asks again. To have your reports deleted, open an issue or contact me with your
 anonymous ID.
 
+**Shared graphics (Game Vault):** when a PS3 game starts, the app downloads the graphics data other
+players' consoles already made for that game from `cdn.gamevault.fyi`, and in the background it sends
+what your console made, so games stutter less the first time. Only PS3 graphics data and the game's
+serial and folder name are sent: no logs, no account, no game files. The server doesn't keep IP
+addresses; it keeps a one-way scrambled code so the same console isn't counted twice.
+
 ## Contributing
 
 Pull requests are very welcome, and so are compatibility reports: if you try a game, open an issue
