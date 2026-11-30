@@ -137,6 +137,7 @@ namespace vk { extern bool g_uwp_texture_dma_upload; } // VKTexture.cpp
 extern u64 g_uwp_usleep_spin_us; // lv2.cpp
 extern bool g_uwp_um_wait; // lv2.cpp
 extern u32 g_uwp_spu_llvm_workers; // SPUCommonRecompiler.cpp
+extern u32 g_uwp_spu_boot_seconds; // SPUCommonRecompiler.cpp
 extern std::string g_uwp_config_override_path; // System.cpp
 namespace pad { extern void (*g_uwp_open_pause_menu)(); } // pad_thread.cpp
 
@@ -1290,6 +1291,12 @@ namespace
 				g_uwp_spu_llvm_workers = std::min<u32>(static_cast<u32>(std::strtoul(f.to_string().c_str(), nullptr, 10)), 8);
 			}
 			sys_log.always()("UWP: SPU LLVM background compile workers: %s", g_uwp_spu_llvm_workers ? std::to_string(g_uwp_spu_llvm_workers) : std::string("RPCS3 default"));
+			// Seconds the SPU cache may be built for at game start (SPUCommonRecompiler.cpp); 0 = no limit.
+			if (fs::file f{g_local_dir + "spu_boot_seconds"})
+			{
+				g_uwp_spu_boot_seconds = std::min<u32>(static_cast<u32>(std::strtoul(f.to_string().c_str(), nullptr, 10)), 3600);
+			}
+			sys_log.always()("UWP: SPU cache build at start: %s", g_uwp_spu_boot_seconds ? fmt::format("up to %u s", g_uwp_spu_boot_seconds) : std::string("no limit"));
 			// Desktop RPCS3 raises the system timer resolution (rpcs3.cpp); without it every short
 			// sleep and timeout of the emulated threads lasts a whole timer tick. Measured below
 			// before and after. An empty LocalState/default_timer file leaves it alone.

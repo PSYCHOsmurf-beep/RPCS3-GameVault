@@ -832,6 +832,15 @@ void spu_cache::add(const spu_program& func)
 	m_file.write_gather(gather, 3);
 }
 
+#ifdef RPCS3_UWP
+// RPCS3 for Game Vault: seconds the SPU cache may be built for at game start (0 = no limit, as RPCS3).
+// RPCS3 compiles every SPU program a game ever ran, again at every start; on the Xbox's 8 threads that
+// grows to minutes (Earth Defense Force 2025: 3,073 programs, ~7 min, 11-30). What is left when the time is
+// up is treated like code the game has not run before: the interpreter runs it while the background SPU
+// LLVM workers compile it, the most used first. LocalState/spu_boot_seconds holds another limit.
+u32 g_uwp_spu_boot_seconds = 60;
+#endif
+
 void spu_cache::initialize(bool build_existing_cache)
 {
 	jit_write_guard jit_guard;
@@ -961,6 +970,11 @@ void spu_cache::initialize(bool build_existing_cache)
 	atomic_t<u32> pending_progress = 0;
 	atomic_t<bool> showing_progress = false;
 
+#ifdef RPCS3_UWP
+	const auto uwp_deadline = init_start + std::chrono::seconds(g_uwp_spu_boot_seconds ? g_uwp_spu_boot_seconds : 1u << 30);
+	atomic_t<u32> uwp_skipped = 0;
+#endif
+
 	if (!g_progr_ptotal)
 	{
 		g_progr_ptotal += total_funcs;
@@ -1047,6 +1061,14 @@ void spu_cache::initialize(bool build_existing_cache)
 			{
 				continue;
 			}
+
+#ifdef RPCS3_UWP
+			if (std::chrono::steady_clock::now() >= uwp_deadline)
+			{
+				uwp_skipped++;
+				continue;
+			}
+#endif
 
 			// Get data start
 			const u32 start = func.lower_bound;
@@ -1303,6 +1325,13 @@ void spu_cache::initialize(bool build_existing_cache)
 	spu_log.notice("SPU Runtime: Workers built %u programs.", built_total);
 	spu_log.always()("SPU Runtime: %u workers built %u programs from %u cached functions in %.3fs", workers.size(), built_total, func_list.size(),
 		std::chrono::duration<double>(std::chrono::steady_clock::now() - init_start).count());
+#ifdef RPCS3_UWP
+	if (uwp_skipped)
+	{
+		spu_log.always()("SPU Runtime: start time limit of %u s reached; %u cached programs left to the background workers",
+			g_uwp_spu_boot_seconds, +uwp_skipped);
+	}
+#endif
 
 	if (Emu.IsStopped())
 	{
