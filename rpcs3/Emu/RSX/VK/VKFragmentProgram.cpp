@@ -5,6 +5,8 @@
 #include "vkutils/device.h"
 #include "Emu/system_config.h"
 #include "../Program/GLSLCommon.h"
+#include "Utilities/File.h"
+#include "VKPipelineCompiler.h"
 
 std::string VKFragmentDecompilerThread::getFloatTypeName(usz elementCount)
 {
@@ -657,6 +659,12 @@ void VKFragmentProgram::Decompile(const RSXFragmentProgram& prog)
 	if (precision != gpu_preset_level::ultra)
 	{
 		decompiler.device_props.has_native_half_support = pdev->get_shader_types_support().allow_float16;
+#ifdef RPCS3_UWP
+		// RPCS3 for Game Vault: native f16 goes through Dozen (SPIR-V -> DXIL 16-bit). An empty
+		// LocalState/gv_no_f16 file keeps RPCS3's emulated f16 on f32 instead (testing).
+		if (!g_uwp_rsx_flag_dir.empty() && fs::is_file(g_uwp_rsx_flag_dir + "gv_no_f16"))
+			decompiler.device_props.has_native_half_support = false;
+#endif
 	}
 
 	if (precision != gpu_preset_level::low)
