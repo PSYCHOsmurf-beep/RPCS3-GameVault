@@ -6,6 +6,7 @@
 
 #include "stdafx.h"
 #include "uwp_input.h"
+#include "uwp_frontend.h"
 
 #include "Emu/Io/pad_config.h"
 #include "Input/xinput_pad_handler.h"
@@ -349,6 +350,17 @@ namespace
 			u64 hold = 150;
 			double after = 0;
 			words >> hold >> after;
+			// Test words for the app's own pause menu, which reads the real controller only: "pause" pauses as the
+			// menu does, "savestate" is the menu's Save state (both queued to the main thread).
+			if (button == "pause" || button == "savestate")
+			{
+				uwp_input_log.notice("press_now: %s", button);
+				if (button == "pause")
+					uwp_frontend::set_paused(true);
+				else
+					uwp_frontend::save_state();
+				continue;
+			}
 			press p{};
 			p.buttons = button_from_name(button);
 			if (!p.buttons)
