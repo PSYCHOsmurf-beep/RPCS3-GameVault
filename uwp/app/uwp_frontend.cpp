@@ -4270,7 +4270,12 @@ namespace uwp_frontend
 	{
 		g_host.run_on_main([]()
 		{
-			g_paused_by_menu = false;
+			// Game Vault: run the game again before saving, as RPCS3's home menu does when it closes. A save
+			// state waits up to ~2 s for every SPU to reach a point it can be saved at; a paused SPU never gets
+			// there, so the save failed ("failed to lock SPU threads", players 11-23..11-30) and the game then
+			// stayed paused for good, because this menu's pause flag was already cleared (looked frozen).
+			if (g_paused_by_menu.exchange(false))
+				Emu.Resume();
 			const bool suspend = g_cfg.savestate.suspend_emu.get();
 			ui_log.notice("UI: save state from the pause menu (%s)", suspend ? "and quit" : "and go on");
 			// As RPCS3's home menu does it: save, then boot the state again and go on playing.
