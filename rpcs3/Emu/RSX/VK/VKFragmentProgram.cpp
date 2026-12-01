@@ -660,9 +660,11 @@ void VKFragmentProgram::Decompile(const RSXFragmentProgram& prog)
 	{
 		decompiler.device_props.has_native_half_support = pdev->get_shader_types_support().allow_float16;
 #ifdef RPCS3_UWP
-		// RPCS3 for Game Vault: native f16 goes through Dozen (SPIR-V -> DXIL 16-bit). An empty
-		// LocalState/gv_no_f16 file keeps RPCS3's emulated f16 on f32 instead (testing).
-		if (!g_uwp_rsx_flag_dir.empty() && fs::is_file(g_uwp_rsx_flag_dir + "gv_no_f16"))
+		// RPCS3 for Game Vault: native f16 goes through Dozen (SPIR-V -> DXIL 16-bit), and with it Earth Defense
+		// Force 2025's lighting came out too bright and blown out (11-30, owner; average brightness 122 -> 112 and
+		// highlights 204 -> 181 with it off). Off by default: RPCS3's emulated f16 on f32, as before the update.
+		// An empty LocalState/gv_f16 file turns native f16 on (testing).
+		if (g_uwp_rsx_flag_dir.empty() || !fs::is_file(g_uwp_rsx_flag_dir + "gv_f16"))
 			decompiler.device_props.has_native_half_support = false;
 #endif
 	}
