@@ -1888,7 +1888,7 @@ namespace uwp_frontend
 		std::vector<setting_item> make_settings()
 		{
 			return {
-				{"Resolution scale", &g_cfg.video.resolution_scale_percent, {"50", "75", "100", "150", "200", "300"}, "Internal rendering resolution in percent of 720p."},
+				{"Resolution scale", &g_cfg.video.resolution_scale_percent, {"25", "50", "75", "100", "150", "200", "300"}, "Internal rendering resolution in percent of 720p."},
 				{"Frame limit", &g_cfg.video.frame_limit, {}, "Auto follows the game's refresh rate."},
 				{"VSync", &g_cfg.video.vsync, {}, {}},
 				// No interpreter modes: on Dozen their preload builds ~6700 pipelines of ~2 s each before the game
@@ -3350,7 +3350,7 @@ namespace uwp_frontend
 
 			// Changing these in a running game rebuilds every render target (sync_scaling_config), and on the Xbox the next
 			// frame's D3D12 command list then fails to close (E_INVALIDARG, "Out of host memory"). They apply at the next boot.
-			add("Video", "Resolution scale", &g_cfg.video.resolution_scale_percent, {"50", "75", "100", "125", "150", "200", "250", "300"}, "Internal rendering resolution in percent of 720p. Applies when the game restarts (Restart game).", "%");
+			add("Video", "Resolution scale", &g_cfg.video.resolution_scale_percent, {"25", "50", "75", "100", "125", "150", "200", "250", "300"}, "Internal rendering resolution in percent of 720p. Applies when the game restarts (Restart game).", "%");
 			out.back().on_restart = true;
 			add("Video", "Resolution scale threshold", &g_cfg.video.min_scalable_dimension, {"1", "16", "32", "64", "128", "256", "512"}, "Smaller render targets are not scaled. Applies when the game restarts (Restart game).", " px");
 			out.back().on_restart = true;
