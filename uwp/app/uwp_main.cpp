@@ -1056,6 +1056,14 @@ namespace
 				// froze for 0.7-1.4 s in present and texture upload; with 1024 on the same console 16.4 -> 1.8 slow
 				// frames a minute, 30 fps held (Spartan). Only this game: the rest need the 1536.
 				{"BCAS20186", "Bleach: Soul Ignition", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 1024\n"},
+				// Demon's Souls: with SPU blocks Mega (the app's default) a SPURS thread stopped on "Unknown STOP code 0x0"
+				// (3 consoles, 11-25..12-03), and without Write Color Buffers the 3D world is black (only the HUD shows).
+				// Safe + Write Color Buffers (the RPCS3 blog's settings): Xbox 2026-12-03, BLUS30443 from a NAS, tutorial
+				// drawn, 30 fps steady (the game's cap) for 3 min of play, no error.
+				{"BLUS30443", "Demon's Souls", "Core:\n  SPU Block Size: Safe\nVideo:\n  Write Color Buffers: true\n"},
+				{"BLES00932", "Demon's Souls", "Core:\n  SPU Block Size: Safe\nVideo:\n  Write Color Buffers: true\n"},
+				{"BCJS30022", "Demon's Souls", "Core:\n  SPU Block Size: Safe\nVideo:\n  Write Color Buffers: true\n"},
+				{"BCAS20071", "Demon's Souls", "Core:\n  SPU Block Size: Safe\nVideo:\n  Write Color Buffers: true\n"},
 			};
 
 			for (const auto& game : s_games)
