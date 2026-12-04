@@ -74,6 +74,16 @@ namespace
 	std::atomic<unsigned> g_uwp_acl_dirs_ok{0}, g_uwp_acl_dirs_failed{0}, g_uwp_acl_fast_after{0};
 	// deletes: by the app's own call at once, after the folder was opened up, by the broker; the last refusal's error
 	std::atomic<unsigned> g_uwp_del_own{0}, g_uwp_del_after{0}, g_uwp_del_broker{0}, g_uwp_del_last_error{0};
+	// what the file code is doing right now (a busy screen's watchdog logs it when it takes long)
+	std::atomic<unsigned> g_uwp_fs_step{0};
+	std::mutex g_uwp_fs_step_lock;
+	std::wstring g_uwp_fs_step_path;
+	void uwp_step(unsigned step, LPCWSTR path)
+	{
+		g_uwp_fs_step = step;
+		std::lock_guard lg(g_uwp_fs_step_lock);
+		g_uwp_fs_step_path = path ? path : L"";
+	}
 
 	struct uwp_security_api
 	{
@@ -218,11 +228,14 @@ namespace
 		}
 		const DWORD saved = GetLastError();
 		bool done = false;
+		uwp_step(10, folder.c_str());
 		const HANDLE h = CreateFileFromAppW(folder.c_str(), READ_CONTROL | WRITE_DAC, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
 			nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
 		if (h != INVALID_HANDLE_VALUE)
 		{
+			uwp_step(11, folder.c_str());
 			done = uwp_grant_self(h, true);
+			uwp_step(12, folder.c_str());
 			CloseHandle(h);
 		}
 		(done ? g_uwp_acl_dirs_ok : g_uwp_acl_dirs_failed)++;
@@ -331,6 +344,7 @@ namespace
 
 	BOOL uwp_RemoveDirectoryW(LPCWSTR name)
 	{
+		uwp_step(3, name);
 		if (::RemoveDirectoryW(name))
 			return TRUE;
 		if (!uwp_access_denied())
@@ -343,6 +357,7 @@ namespace
 
 	BOOL uwp_DeleteFile(LPCWSTR name)
 	{
+		uwp_step(1, name);
 		if (::DeleteFileW(name))
 		{
 			g_uwp_del_own++;
@@ -357,6 +372,7 @@ namespace
 		}
 		g_uwp_del_last_error = GetLastError();
 		g_uwp_del_broker++;
+		uwp_step(2, name);
 		return DeleteFileFromAppW(name);
 	}
 
@@ -2371,6 +2387,19 @@ void fs::sync(const std::string& path)
 }
 
 #ifdef RPCS3_UWP
+std::string uwp_fs_step_text()
+{
+	std::wstring p;
+	{
+		std::lock_guard lg(g_uwp_fs_step_lock);
+		p = g_uwp_fs_step_path;
+	}
+	std::string out = std::to_string(g_uwp_fs_step.load()) + " ";
+	for (wchar_t c : p)
+		out += c < 128 ? static_cast<char>(c) : '?';
+	return out;
+}
+
 unsigned uwp_acl_counts(unsigned which)
 {
 	switch (which)

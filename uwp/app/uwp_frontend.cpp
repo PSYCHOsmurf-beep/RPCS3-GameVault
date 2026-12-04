@@ -4381,6 +4381,20 @@ namespace uwp_frontend
 			{
 				s_deleting_game_data = true;
 				const u64 t0 = get_system_time();
+				// every 5 s while it runs: what the file code is doing (steps in Utilities/File.cpp uwp_step)
+				std::thread([t0]()
+				{
+					extern std::string uwp_fs_step_text();
+					extern unsigned uwp_acl_counts(unsigned which);
+					while (s_deleting_game_data)
+					{
+						std::this_thread::sleep_for(std::chrono::seconds(5));
+						if (!s_deleting_game_data)
+							break;
+						ui_log.success("UI: deleting for %.0f s: step %s | own %u, after opening up %u, broker %u, folders opened up %u, failed %u, SIDs %u", (get_system_time() - t0) / 1e6,
+							uwp_fs_step_text(), uwp_acl_counts(3), uwp_acl_counts(4), uwp_acl_counts(5), uwp_acl_counts(0), uwp_acl_counts(1), uwp_acl_counts(7));
+					}
+				}).detach();
 				const bool removed = fs::remove_all(dir, true);
 				s_deleting_game_data = false;
 				extern unsigned uwp_acl_counts(unsigned which);
