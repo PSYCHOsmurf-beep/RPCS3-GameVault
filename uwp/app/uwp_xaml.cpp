@@ -758,6 +758,18 @@ namespace uwp_xaml
 						uwp_frontend::save_state();
 					}});
 				});
+				on_click(L"PauseDeleteData", [this]()
+				{
+					show_dialog({"Delete game data?", "Removes the data this game installed on the drive, and its updates. Use it when the game says its data is corrupt, for example after an install was stopped. Your saves are kept. The game starts again and installs its data again.", "Delete", [this]()
+					{
+						pause_open = false;
+						set_visible(pause_layer, false);
+						uwp_frontend::screen_close();
+						update_gating();
+						pending_focus.reset();
+						uwp_frontend::delete_game_data();
+					}});
+				});
 				if (const auto stop = find_el<IButtonBase>(root, L"PauseStop"))
 				{
 					stop->add_Click(make_handler<routed_handler>([this](IInspectable*, IRoutedEventArgs*)
@@ -1493,6 +1505,7 @@ namespace uwp_xaml
 				// Entries for what the game has.
 				set_visible(find_el<IUIElement>(root, L"PauseTrophies"), uwp_frontend::has_trophies());
 				set_visible(find_el<IUIElement>(root, L"PauseLoadState"), uwp_frontend::has_save_states());
+				set_visible(find_el<IUIElement>(root, L"PauseDeleteData"), uwp_frontend::has_game_data());
 				show_pause_page(pause_page::main);
 				set_visible(pause_layer, true);
 				update_gating();

@@ -294,6 +294,17 @@
                   <FontIcon Grid.Column="2" FontFamily="Segoe MDL2 Assets" Glyph="&#xE76C;" FontSize="12" Opacity="0.6" VerticalAlignment="Center"/>
                 </Grid>
               </Button>
+              <Button x:Name="PauseDeleteData" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,0,6" Padding="14,12,14,12">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE74D;" FontSize="20" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="16">Delete game data</TextBlock>
+                </Grid>
+              </Button>
               <Button x:Name="PauseStop" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,12,0,0" Padding="14,12,14,12">
                 <Grid>
                   <Grid.ColumnDefinitions>

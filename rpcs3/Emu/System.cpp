@@ -4415,6 +4415,11 @@ game_boot_result Emulator::Restart(bool graceful, bool reset_path)
 		// Allow Boot (guarded by GracefulShutdown, which is the scope of this callback)
 		m_restrict_emu_state_change = 0;
 
+#ifdef RPCS3_UWP
+		if (auto before = std::exchange(uwp_before_restart_boot, nullptr))
+			before();
+#endif
+
 		// Reload with prior configs.
 		if (const auto error = Load(m_title_id); error != game_boot_result::no_errors)
 		{

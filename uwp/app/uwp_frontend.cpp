@@ -4332,6 +4332,52 @@ namespace uwp_frontend
 		g_user_asked_for_screenshot = true;
 	}
 
+	// The running disc game's folder in dev_hdd0/game (its installed data and updates), or "" when there is
+	// none or the game itself was booted from it (a PSN game: deleting would remove the game)
+	static std::string game_data_dir()
+	{
+		const std::string id = Emu.GetTitleID();
+		if (id.size() != 9)
+			return {};
+		const std::string dir = rpcs3::utils::get_hdd0_dir() + "game/" + id;
+		const auto norm = [](std::string s)
+		{
+			for (char& c : s)
+				c = c == '\\' ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+			return s;
+		};
+		const std::string ndir = norm(dir) + "/";
+		if (norm(Emu.GetBoot()).starts_with(ndir) || norm(Emu.GetLastBoot()).starts_with(ndir))
+			return {};
+		return fs::is_dir(dir) ? dir : std::string{};
+	}
+
+	bool has_game_data()
+	{
+		return g_in_game && !game_data_dir().empty();
+	}
+
+	void delete_game_data()
+	{
+		g_host.run_on_main([]()
+		{
+			const std::string dir = game_data_dir();
+			if (dir.empty())
+				return;
+			g_paused_by_menu = false;
+			ui_log.success("UI: deleting the game data in %s from the pause menu, then booting the game again", dir);
+			Emu.uwp_before_restart_boot = [dir]()
+			{
+				if (fs::remove_all(dir, true))
+					ui_log.success("UI: game data deleted (%s)", dir);
+				else
+					ui_log.error("UI: could not delete all of %s: %s", dir, fs::g_tls_error);
+			};
+			Emu.SetContinuousMode(true);
+			Emu.Restart(true);
+		});
+	}
+
 	void restart_game()
 	{
 		g_host.run_on_main([]()
