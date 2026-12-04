@@ -14,6 +14,7 @@
 #include "uwp_netgame.h"
 
 #include "Utilities/File.h"
+#include "Emu/Cell/timers.hpp"
 
 #include <winsock2.h>
 #include <windows.h>
@@ -312,14 +313,18 @@ namespace uwp_netgame
 						}
 					}
 					usz done = 0;
+					const u64 t0 = get_system_time();
 					while (done < len)
 					{
+						m_preads++;
 						const u32 n = static_cast<u32>(std::min<usz>(len - done, m_max_read));
 						const int got = m_api->pread(m_ctx, *fh, buf + done, n, at + done);
 						if (got <= 0)
 							break;
 						done += static_cast<usz>(got);
 					}
+					m_read_us += get_system_time() - t0;
+					m_read_bytes += done;
 					if (done == len)
 						return true;
 				}
@@ -377,8 +382,9 @@ namespace uwp_netgame
 				}
 				// how the cache does, now and then (pieces = 1 MB reads over the network)
 				if (++m_misses % 256 == 0)
-					net_log.notice("NAS cache: %u pieces read, %u reads from the cache, %u reopens without a new handle, %u MB kept",
-						m_misses, m_hits, m_reopens_saved, m_cached >> 20);
+					net_log.success("NAS cache: %u pieces read, %u reads from the cache, %u reopens without a new handle, %u MB kept | network: %.1f MB/s while reading, %u requests of up to %u KB, %.1f ms each",
+						m_misses, m_hits, m_reopens_saved, m_cached >> 20, m_read_us ? m_read_bytes / 1.048576 / m_read_us : 0.,
+						m_preads, m_max_read >> 10, m_preads ? m_read_us / 1000. / m_preads : 0.);
 			}
 
 			bool list(const std::string& p, std::vector<fs::dir_entry>& out)
@@ -470,6 +476,7 @@ namespace uwp_netgame
 			std::string m_base; // the game's folder (or the folder of the .iso) on the share, '\' separated
 			smb2_context* m_ctx = nullptr;
 			u32 m_max_read = 64 * 1024;
+			u64 m_preads = 0, m_read_us = 0, m_read_bytes = 0; // network reads: requests, time in them, bytes
 			u64 m_generation = 0;
 			std::mutex m_mutex;
 			std::unordered_map<std::string, smb2_stat_64> m_stats;
