@@ -2608,7 +2608,7 @@ namespace rsx
 				});
 
 				const f64 frames = static_cast<f64>(std::max<u64>(s_win_frames, 1));
-				rsx_log.notice("UWP perf: %.1f fps | RSX busy %.0f%% (idle %.0f%%) | %.0f draws, %.1f submits/frame | ms/frame: setup %.2f, vertex %.2f, texture %.2f, draw %.2f | PPU busy:%s | SPU busy:%s",
+				rsx_log.success("UWP perf: %.1f fps | RSX busy %.0f%% (idle %.0f%%) | %.0f draws, %.1f submits/frame | ms/frame: setup %.2f, vertex %.2f, texture %.2f, draw %.2f | PPU busy:%s | SPU busy:%s",
 					s_win_frames / secs, busy(rsx_cycles - s_win_rsx_cycles), 100. * s_win_idle / (now - s_win_start),
 					s_win_draws / frames, s_win_submits / frames,
 					s_win_setup / frames / 1000., s_win_vertex / frames / 1000., s_win_tex / frames / 1000., s_win_draw / frames / 1000.,
