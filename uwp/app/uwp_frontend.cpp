@@ -21,6 +21,10 @@
 
 #include "Emu/System.h"
 #include "Emu/Cell/timers.hpp"
+
+// Utilities/File.cpp (RPCS3 for Game Vault): how the games drive file calls went, for Delete game data
+unsigned uwp_acl_counts(unsigned which);
+std::string uwp_fs_step_text();
 #include "Emu/emu_callbacks.h"
 #include "Emu/system_config.h"
 #include "Emu/system_utils.hpp"
@@ -4385,8 +4389,6 @@ namespace uwp_frontend
 				// every 5 s while it runs: what the file code is doing (steps in Utilities/File.cpp uwp_step)
 				std::thread([t0]()
 				{
-					extern std::string uwp_fs_step_text();
-					extern unsigned uwp_acl_counts(unsigned which);
 					while (s_deleting_game_data)
 					{
 						std::this_thread::sleep_for(std::chrono::seconds(5));
@@ -4398,7 +4400,6 @@ namespace uwp_frontend
 				}).detach();
 				const bool removed = fs::remove_all(dir, true);
 				s_deleting_game_data = false;
-				extern unsigned uwp_acl_counts(unsigned which);
 				ui_log.success("UI: deleting took %.1f s: files by own call %u, after the folder was opened up %u, by the broker %u (last refusal %u); folders opened up %u, failed %u; app SIDs %u", (get_system_time() - t0) / 1e6, uwp_acl_counts(3), uwp_acl_counts(4), uwp_acl_counts(5), uwp_acl_counts(6), uwp_acl_counts(0), uwp_acl_counts(1), uwp_acl_counts(7));
 				if (removed)
 					ui_log.success("UI: game data deleted (%s)", dir);
