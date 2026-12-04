@@ -72,6 +72,8 @@ namespace
 	// files there (and in new folders under it) at once. Only "allow" entries for this app are added; nothing else
 	// changes. The security functions are looked up at run time, so a device without one still starts the app.
 	std::atomic<unsigned> g_uwp_acl_dirs_ok{0}, g_uwp_acl_dirs_failed{0}, g_uwp_acl_fast_after{0};
+	// deletes: by the app's own call at once, after the folder was opened up, by the broker; the last refusal's error
+	std::atomic<unsigned> g_uwp_del_own{0}, g_uwp_del_after{0}, g_uwp_del_broker{0}, g_uwp_del_last_error{0};
 
 	struct uwp_security_api
 	{
@@ -342,11 +344,19 @@ namespace
 	BOOL uwp_DeleteFile(LPCWSTR name)
 	{
 		if (::DeleteFileW(name))
+		{
+			g_uwp_del_own++;
 			return TRUE;
+		}
 		if (!uwp_access_denied())
 			return FALSE;
 		if (uwp_open_up_folder_of(name) && ::DeleteFileW(name))
+		{
+			g_uwp_del_after++;
 			return TRUE;
+		}
+		g_uwp_del_last_error = GetLastError();
+		g_uwp_del_broker++;
 		return DeleteFileFromAppW(name);
 	}
 
@@ -2363,7 +2373,18 @@ void fs::sync(const std::string& path)
 #ifdef RPCS3_UWP
 unsigned uwp_acl_counts(unsigned which)
 {
-	return which == 0 ? g_uwp_acl_dirs_ok.load() : which == 1 ? g_uwp_acl_dirs_failed.load() : g_uwp_acl_fast_after.load();
+	switch (which)
+	{
+	case 0: return g_uwp_acl_dirs_ok;
+	case 1: return g_uwp_acl_dirs_failed;
+	case 2: return g_uwp_acl_fast_after;
+	case 3: return g_uwp_del_own;
+	case 4: return g_uwp_del_after;
+	case 5: return g_uwp_del_broker;
+	case 6: return g_uwp_del_last_error;
+	case 7: return uwp_security().count; // SIDs found (0 = permissions can't be added)
+	default: return 0;
+	}
 }
 #endif
 

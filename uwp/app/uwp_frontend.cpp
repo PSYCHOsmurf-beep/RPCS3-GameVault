@@ -3161,8 +3161,12 @@ namespace uwp_frontend
 		return true;
 	}
 
+	// a pause menu restart (Restart game, Delete game data) is under way: its stop is not the game ending
+	static atomic_t<bool> s_restarting{false};
+
 	void on_emulation_started()
 	{
+		s_restarting = false;
 		g_in_game = true;
 	}
 
@@ -3179,8 +3183,8 @@ namespace uwp_frontend
 		// next boot save all of g_cfg to config.yml, so they would become every game's settings: read the file again.
 		g_host.run_on_main([]()
 		{
-			if (!Emu.IsStopped(true))
-				return; // a restart booted the game again
+			if (!Emu.IsStopped(true) || s_restarting)
+				return; // a restart booted the game again (or is about to)
 			// a game Game Vault started: back to Game Vault (the app stays in the background for the next one)
 			if (!g_back_link.empty())
 			{
@@ -4376,13 +4380,17 @@ namespace uwp_frontend
 			Emu.uwp_before_restart_boot = [dir]()
 			{
 				s_deleting_game_data = true;
+				const u64 t0 = get_system_time();
 				const bool removed = fs::remove_all(dir, true);
 				s_deleting_game_data = false;
+				extern unsigned uwp_acl_counts(unsigned which);
+				ui_log.success("UI: deleting took %.1f s: files by own call %u, after the folder was opened up %u, by the broker %u (last refusal %u); folders opened up %u, failed %u; app SIDs %u", (get_system_time() - t0) / 1e6, uwp_acl_counts(3), uwp_acl_counts(4), uwp_acl_counts(5), uwp_acl_counts(6), uwp_acl_counts(0), uwp_acl_counts(1), uwp_acl_counts(7));
 				if (removed)
 					ui_log.success("UI: game data deleted (%s)", dir);
 				else
 					ui_log.error("UI: could not delete all of %s: %s", dir, fs::g_tls_error);
 			};
+			s_restarting = true;
 			Emu.SetContinuousMode(true);
 			Emu.Restart(true);
 		});
@@ -4395,6 +4403,7 @@ namespace uwp_frontend
 			g_paused_by_menu = false;
 			ui_log.notice("UI: restarting the game from the pause menu");
 			// As RPCS3's home menu does it: keep the game screen up across the stop and the new boot.
+			s_restarting = true;
 			Emu.SetContinuousMode(true);
 			Emu.Restart(true);
 		});
