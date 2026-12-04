@@ -1268,10 +1268,11 @@ lv2_file::open_raw_result_t lv2_file::open_raw(const std::string& local_path, s3
 #ifdef RPCS3_UWP
 	{
 		extern thread_local unsigned long long g_uwp_open_plain_us, g_uwp_open_broker_us;
+		extern unsigned uwp_acl_counts(unsigned which);
 		const auto uwp_t2 = get_system_time();
 		if (uwp_t2 - uwp_t0 >= 50000)
-			sys_fs.success("UWP slow open: %u ms (lock %u, open %u: own call %u, broker %u) %s", (uwp_t2 - uwp_t0) / 1000, (uwp_t1 - uwp_t0) / 1000,
-				(uwp_t2 - uwp_t1) / 1000, g_uwp_open_plain_us / 1000, g_uwp_open_broker_us / 1000, local_path);
+			sys_fs.success("UWP slow open: %u ms (lock %u, open %u: own call %u, broker %u) %s | folders opened up %u, failed %u, fast after %u", (uwp_t2 - uwp_t0) / 1000, (uwp_t1 - uwp_t0) / 1000,
+				(uwp_t2 - uwp_t1) / 1000, g_uwp_open_plain_us / 1000, g_uwp_open_broker_us / 1000, local_path, uwp_acl_counts(0), uwp_acl_counts(1), uwp_acl_counts(2));
 	}
 #endif
 
