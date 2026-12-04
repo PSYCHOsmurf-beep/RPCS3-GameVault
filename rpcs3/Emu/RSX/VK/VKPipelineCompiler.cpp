@@ -6,6 +6,8 @@
 #include "Emu/system_config.h"
 
 #include "util/sysinfo.hpp"
+#include "Utilities/StrUtil.h"
+#include <cstdio>
 
 #include "Emu/Cell/timers.hpp"
 
@@ -474,15 +476,26 @@ namespace vk
 			std::vector<u8> initial;
 			// A cache file that can't be read (a player's PES 2009, 12-03: "Incorrect function" from the drive) used to
 			// stop the game before its first frame: it is skipped and the game starts with an empty cache.
-			try
+			// Plain C stdio here: RPCS3's fs::file stops the program on a read error, and this file has no exceptions.
+			if (!g_uwp_pipeline_cache_path.empty())
 			{
-				if (fs::file f{g_uwp_pipeline_cache_path}; !g_uwp_pipeline_cache_path.empty() && f)
-					initial = f.to_vector<u8>();
-			}
-			catch (const std::exception& e)
-			{
-				rsx_log.error("UWP: could not read the saved pipeline cache %s (%s), starting empty", g_uwp_pipeline_cache_path, e.what());
-				initial.clear();
+				if (std::FILE* cf = _wfopen(utf8_to_wchar(g_uwp_pipeline_cache_path).c_str(), L"rb"))
+				{
+					if (std::fseek(cf, 0, SEEK_END) == 0)
+					{
+						const long len = std::ftell(cf);
+						if (len > 0 && std::fseek(cf, 0, SEEK_SET) == 0)
+						{
+							initial.resize(static_cast<usz>(len));
+							if (std::fread(initial.data(), 1, initial.size(), cf) != initial.size())
+							{
+								rsx_log.error("UWP: could not read the saved pipeline cache %s, starting empty", g_uwp_pipeline_cache_path);
+								initial.clear();
+							}
+						}
+					}
+					std::fclose(cf);
+				}
 			}
 			drv_cache_info.initialDataSize = initial.size();
 			drv_cache_info.pInitialData = initial.data();
