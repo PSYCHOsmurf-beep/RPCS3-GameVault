@@ -46,8 +46,20 @@ extern "C"
 	BOOL WINAPI MoveFileFromAppW(LPCWSTR, LPCWSTR);
 }
 
+// RPCS3 for Game Vault: how the last file open on this thread went (sys_fs logs slow ones):
+// microseconds in the app's own call and in the broker (0 = not asked)
+thread_local unsigned long long g_uwp_open_plain_us = 0, g_uwp_open_broker_us = 0;
+
 namespace
 {
+	unsigned long long uwp_now_us()
+	{
+		LARGE_INTEGER c, f;
+		QueryPerformanceCounter(&c);
+		QueryPerformanceFrequency(&f);
+		return static_cast<unsigned long long>(c.QuadPart / (f.QuadPart / 1000000));
+	}
+
 	bool uwp_access_denied()
 	{
 		return GetLastError() == ERROR_ACCESS_DENIED;
@@ -55,7 +67,10 @@ namespace
 
 	HANDLE uwp_CreateFileW(LPCWSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD flags, HANDLE tmpl)
 	{
+		const auto t0 = uwp_now_us();
 		const HANDLE h = ::CreateFileW(name, access, share, sa, disp, flags, tmpl);
+		g_uwp_open_plain_us = uwp_now_us() - t0;
+		g_uwp_open_broker_us = 0;
 		if (h != INVALID_HANDLE_VALUE)
 			return h;
 		// RPCS3 for Game Vault: making a file in a folder the broker made on the USB drive (a game data install that
@@ -65,7 +80,12 @@ namespace
 		const DWORD err = GetLastError();
 		const bool creating = disp == CREATE_NEW || disp == CREATE_ALWAYS || disp == OPEN_ALWAYS;
 		if (err == ERROR_ACCESS_DENIED || (creating && (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND)))
-			return CreateFileFromAppW(name, access, share, sa, disp, flags, tmpl);
+		{
+			const auto t1 = uwp_now_us();
+			const HANDLE hb = CreateFileFromAppW(name, access, share, sa, disp, flags, tmpl);
+			g_uwp_open_broker_us = uwp_now_us() - t1 + 1;
+			return hb;
+		}
 		SetLastError(err);
 		return h;
 	}

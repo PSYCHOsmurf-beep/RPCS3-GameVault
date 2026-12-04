@@ -1256,9 +1256,24 @@ lv2_file::open_raw_result_t lv2_file::open_raw(const std::string& local_path, s3
 		fmt::throw_exception("lv2_file::open_raw(): Invalid or unimplemented flags: %#o", flags);
 	}
 
+#ifdef RPCS3_UWP
+	const auto uwp_t0 = get_system_time();
+#endif
 	std::lock_guard lock(mp->mutex);
 
+#ifdef RPCS3_UWP
+	const auto uwp_t1 = get_system_time();
+#endif
 	fs::file file(local_path, open_mode);
+#ifdef RPCS3_UWP
+	{
+		extern thread_local unsigned long long g_uwp_open_plain_us, g_uwp_open_broker_us;
+		const auto uwp_t2 = get_system_time();
+		if (uwp_t2 - uwp_t0 >= 50000)
+			sys_fs.success("UWP slow open: %u ms (lock %u, open %u: own call %u, broker %u) %s", (uwp_t2 - uwp_t0) / 1000, (uwp_t1 - uwp_t0) / 1000,
+				(uwp_t2 - uwp_t1) / 1000, g_uwp_open_plain_us / 1000, g_uwp_open_broker_us / 1000, local_path);
+	}
+#endif
 
 	if (!file && open_mode == fs::read && fs::g_tls_error == fs::error::noent && mp.mp != &g_mp_sys_dev_hdd1)
 	{
