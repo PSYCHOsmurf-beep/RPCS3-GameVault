@@ -4352,6 +4352,13 @@ namespace uwp_frontend
 		return fs::is_dir(dir) ? dir : std::string{};
 	}
 
+	static atomic_t<bool> s_deleting_game_data{false};
+
+	bool deleting_game_data()
+	{
+		return s_deleting_game_data;
+	}
+
 	bool has_game_data()
 	{
 		return g_in_game && !game_data_dir().empty();
@@ -4368,7 +4375,10 @@ namespace uwp_frontend
 			ui_log.success("UI: deleting the game data in %s from the pause menu, then booting the game again", dir);
 			Emu.uwp_before_restart_boot = [dir]()
 			{
-				if (fs::remove_all(dir, true))
+				s_deleting_game_data = true;
+				const bool removed = fs::remove_all(dir, true);
+				s_deleting_game_data = false;
+				if (removed)
 					ui_log.success("UI: game data deleted (%s)", dir);
 				else
 					ui_log.error("UI: could not delete all of %s: %s", dir, fs::g_tls_error);

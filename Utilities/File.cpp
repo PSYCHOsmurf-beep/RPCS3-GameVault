@@ -259,7 +259,11 @@ namespace
 				}
 			}
 			const auto t1 = uwp_now_us();
-			const HANDLE hb = CreateFileFromAppW(name, access, share, sa, disp, flags, tmpl);
+			HANDLE hb = uwp_security().ok ? CreateFileFromAppW(name, access | READ_CONTROL | WRITE_DAC, share, sa, disp, flags, tmpl) : INVALID_HANDLE_VALUE;
+			if (hb != INVALID_HANDLE_VALUE)
+				uwp_grant_self(hb, (flags & FILE_FLAG_BACKUP_SEMANTICS) != 0);
+			else
+				hb = CreateFileFromAppW(name, access, share, sa, disp, flags, tmpl);
 			g_uwp_open_broker_us = uwp_now_us() - t1 + 1;
 			return hb;
 		}
@@ -325,12 +329,25 @@ namespace
 
 	BOOL uwp_RemoveDirectoryW(LPCWSTR name)
 	{
-		return ::RemoveDirectoryW(name) || (uwp_access_denied() && RemoveDirectoryFromAppW(name));
+		if (::RemoveDirectoryW(name))
+			return TRUE;
+		if (!uwp_access_denied())
+			return FALSE;
+		// FILE_DELETE_CHILD in the folder above lets the app's own call remove it
+		if (uwp_open_up_folder_of(name) && ::RemoveDirectoryW(name))
+			return TRUE;
+		return RemoveDirectoryFromAppW(name);
 	}
 
 	BOOL uwp_DeleteFile(LPCWSTR name)
 	{
-		return ::DeleteFileW(name) || (uwp_access_denied() && DeleteFileFromAppW(name));
+		if (::DeleteFileW(name))
+			return TRUE;
+		if (!uwp_access_denied())
+			return FALSE;
+		if (uwp_open_up_folder_of(name) && ::DeleteFileW(name))
+			return TRUE;
+		return DeleteFileFromAppW(name);
 	}
 
 	BOOL uwp_CopyFileW(LPCWSTR from, LPCWSTR to, BOOL fail_if_exists)
@@ -344,6 +361,10 @@ namespace
 			return TRUE;
 		if (!uwp_access_denied())
 			return FALSE;
+		const bool opened = uwp_open_up_folder_of(from);
+		if ((uwp_open_up_folder_of(to) || opened) && ::MoveFileExW(from, to, flags))
+			return TRUE;
+		SetLastError(ERROR_ACCESS_DENIED);
 		// The brokered move can't replace: remove the target first when asked to.
 		if (flags & MOVEFILE_REPLACE_EXISTING)
 			uwp_DeleteFile(to);

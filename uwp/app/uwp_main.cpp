@@ -2555,6 +2555,16 @@ namespace
 	// rules as show_loading_screen() of the software-drawn menu). UI thread, every tick.
 	void fill_overlay_state(uwp_xaml::overlay_state& ov)
 	{
+		if (uwp_frontend::deleting_game_data())
+		{
+			ov.loading = true;
+			ov.loading_over_game = false;
+			ov.loading_title = "Deleting game data";
+			ov.loading_detail = "The game starts again when it is done, and installs its data again.";
+			ov.loading_done = 0;
+			ov.loading_total = 0;
+			return;
+		}
 		if (g_hdd_moving)
 		{
 			ov.loading = true;
