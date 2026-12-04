@@ -85,6 +85,18 @@ namespace
 		g_uwp_fs_step_path = path ? path : L"";
 	}
 
+	// folders the broker would not make (first few): error codes of the own call, the broker and the file-call way
+	std::mutex g_uwp_dir_note_lock;
+	std::string g_uwp_dir_notes;
+	void uwp_dir_note(LPCWSTR name, DWORD own, DWORD broker, DWORD file_way, bool made)
+	{
+		std::string n;
+		for (const wchar_t* w = name; *w; w++)
+			n += *w < 128 ? static_cast<char>(*w) : '?';
+		std::lock_guard lg(g_uwp_dir_note_lock);
+		g_uwp_dir_notes += fmt::format("[%s: own %u, broker %u, file way %s] ", n, own, broker, made ? std::string("made it") : fmt::format("error %u", file_way));
+	}
+
 	struct uwp_security_api
 	{
 		BOOL (WINAPI* get_kobj)(HANDLE, SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, DWORD, LPDWORD) = nullptr;
@@ -311,6 +323,33 @@ namespace
 			return TRUE;
 		if (CreateDirectoryFromAppW(name, sa))
 			return TRUE;
+		const DWORD err_broker = GetLastError();
+		if (err_broker == ERROR_ALREADY_EXISTS)
+			return FALSE;
+		// RPCS3 for Game Vault: on some USB drives (Xbox 2026-12-04, games drive F:) the broker makes files but refuses
+		// folders, so game data installs stopped at "failed to create directory /dev_hdd0/game/_GDATA_...".
+		// The broker's file call makes a folder too when asked for one (backup + POSIX flags and the folder attribute).
+		const HANDLE h = CreateFileFromAppW(name, GENERIC_READ | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, sa, CREATE_NEW,
+			FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_POSIX_SEMANTICS | FILE_ATTRIBUTE_DIRECTORY, nullptr);
+		const DWORD err_file = h == INVALID_HANDLE_VALUE ? GetLastError() : 0;
+		bool made = false;
+		if (h != INVALID_HANDLE_VALUE)
+		{
+			BY_HANDLE_FILE_INFORMATION info{};
+			made = GetFileInformationByHandle(h, &info) && (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY);
+			if (!made)
+			{
+				FILE_DISPOSITION_INFO del{TRUE}; // a plain file was made instead: take it away again
+				SetFileInformationByHandle(h, FileDispositionInfo, &del, sizeof(del));
+			}
+			CloseHandle(h);
+		}
+		static std::atomic<unsigned> logged{0};
+		if (logged++ < 8)
+			uwp_dir_note(name, err, err_broker, err_file, made);
+		if (made)
+			return TRUE;
+		SetLastError(err_broker);
 		return FALSE;
 	}
 
@@ -2408,6 +2447,12 @@ std::string uwp_fs_step_text()
 	for (wchar_t c : p)
 		out += c < 128 ? static_cast<char>(c) : '?';
 	return out;
+}
+
+std::string uwp_dir_notes()
+{
+	std::lock_guard lg(g_uwp_dir_note_lock);
+	return g_uwp_dir_notes;
 }
 
 unsigned uwp_acl_counts(unsigned which)

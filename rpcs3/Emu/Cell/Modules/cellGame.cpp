@@ -124,6 +124,10 @@ void fmt_class_string<CellHddGameError>::format(std::string& out, u64 arg)
 // contentInfo = "/dev_bdvd/PS3_GAME"
 // usrdir = "/dev_bdvd/PS3_GAME/USRDIR"
 // Temporary content directory (dir is not empty):
+#ifdef RPCS3_UWP
+std::string uwp_dir_notes();
+#endif
+
 // contentInfo = "/dev_hdd0/game/_GDATA_" + time_since_epoch
 // usrdir = "/dev_hdd0/game/_GDATA_" + time_since_epoch + "/USRDIR"
 // Normal content directory (dir is not empty):
@@ -1326,7 +1330,11 @@ error_code cellGameCreateGameData(vm::ptr<CellGameSetInitParams> init, vm::ptr<c
 
 	if (!fs::create_dir(vfs::get(tmp_contentInfo)))
 	{
+#ifdef RPCS3_UWP
+		cellGame.error("cellGameCreateGameData(): failed to create directory '%s' (%s) %s", tmp_contentInfo, fs::g_tls_error, uwp_dir_notes());
+#else
 		cellGame.error("cellGameCreateGameData(): failed to create directory '%s' (%s)", tmp_contentInfo, fs::g_tls_error);
+#endif
 		return CELL_GAME_ERROR_ACCESS_ERROR; // ???
 	}
 
