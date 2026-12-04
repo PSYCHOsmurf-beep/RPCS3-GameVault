@@ -83,6 +83,7 @@ namespace rsx
 	static std::string g_uwp_hitch_text;
 
 	atomic_t<u32> g_uwp_rsx_where = 0;
+	atomic_t<u64> g_uwp_tex_new_copies = 0, g_uwp_tex_dyn_copies = 0, g_uwp_tex_copy_px = 0, g_uwp_fb_barriers = 0;
 	atomic_t<u32> g_uwp_sema_wait_addr = 0, g_uwp_sema_wait_value = 0;
 	static atomic_t<const thread_base*> g_uwp_rsx_thread_base = nullptr; // the running RSX thread, for its CPU time
 	uwp_fifo_counters g_uwp_fifo;
@@ -2616,6 +2617,11 @@ namespace rsx
 					s_win_draws / frames, s_win_submits / frames,
 					s_win_setup / frames / 1000., s_win_vertex / frames / 1000., s_win_tex / frames / 1000., s_win_draw / frames / 1000.,
 					ppu_text, spu_text);
+				{
+					const u64 nc = g_uwp_tex_new_copies.exchange(0), dc = g_uwp_tex_dyn_copies.exchange(0), px = g_uwp_tex_copy_px.exchange(0), fb = g_uwp_fb_barriers.exchange(0);
+					rsx_log.success("UWP tex per frame: %.1f new copies, %.1f refreshed copies, %.2f Mpx copied, %.1f feedback barriers",
+						nc / frames, dc / frames, px / frames / 1e6, fb / frames);
+				}
 				{
 					static uwp_fifo_counters s_win_fifo;
 					const uwp_fifo_counters& fc = g_uwp_fifo;
