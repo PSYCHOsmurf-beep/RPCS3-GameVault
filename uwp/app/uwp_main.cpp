@@ -1064,6 +1064,12 @@ namespace
 				{"BLES00932", "Demon's Souls", "Core:\n  SPU Block Size: Safe\nVideo:\n  Write Color Buffers: true\n"},
 				{"BCJS30022", "Demon's Souls", "Core:\n  SPU Block Size: Safe\nVideo:\n  Write Color Buffers: true\n"},
 				{"BCAS20071", "Demon's Souls", "Core:\n  SPU Block Size: Safe\nVideo:\n  Write Color Buffers: true\n"},
+				// Twisted Metal (2012): its own check (a trap at 0x675764) stopped the game at "Initializing online" or at
+				// the map load, about every second start (timing); with the internet on it also waited forever on its dead
+				// online servers. Traps skipped + internet off + no async memory manager (RPCS3 #19344, the game's
+				// loading-screen timing bug): Xbox 2026-12-03, menus, Challenge match, 2 min play, no stop, ~7 fps.
+				{"BCUS98106", "Twisted Metal", "Core:\n  Stub PPU Traps: 1\nVideo:\n  Disable Asynchronous Memory Manager: true\nNet:\n  Internet enabled: Disconnected\n"},
+				{"BCES01084", "Twisted Metal", "Core:\n  Stub PPU Traps: 1\nVideo:\n  Disable Asynchronous Memory Manager: true\nNet:\n  Internet enabled: Disconnected\n"},
 			};
 
 			for (const auto& game : s_games)
