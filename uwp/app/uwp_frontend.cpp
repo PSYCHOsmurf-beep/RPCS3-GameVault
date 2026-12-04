@@ -3150,7 +3150,7 @@ namespace uwp_frontend
 			if (result == game_boot_result::invalid_file_or_folder)
 				hint = "Its files could not be read. They may still be encrypted or damaged, or it may not be a PS3 game. Use a decrypted PS3 copy.\n\n";
 			else if (result == game_boot_result::decryption_error)
-				hint = "A PlayStation Network game needs its license file (.rap) in RPCS3\\dev_hdd0\\home\\00000001\\exdata on the games drive. Put it there and start the game again.\n\n";
+				hint = "A PlayStation Network game needs its license file (.rap). Put it next to the .pkg and install the game again, or copy it into RPCS3\\dev_hdd0\\home\\00000001\\exdata on the games drive.\n\n";
 			else if (result == game_boot_result::install_failed)
 				hint = "The package could not be installed. It may be incomplete or damaged: download it again.\n\n";
 			post_modal("Couldn't start the game", fmt::format("RPCS3 reported: %s\n\n%sDetails are in RPCS3.log (LocalState/rpcs3).", result, hint));
