@@ -472,8 +472,18 @@ namespace vk
 			VkPipelineCacheCreateInfo drv_cache_info{ VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };
 #ifdef RPCS3_UWP
 			std::vector<u8> initial;
-			if (fs::file f{g_uwp_pipeline_cache_path}; !g_uwp_pipeline_cache_path.empty() && f)
-				initial = f.to_vector<u8>();
+			// A cache file that can't be read (a player's PES 2009, 12-03: "Incorrect function" from the drive) used to
+			// stop the game before its first frame: it is skipped and the game starts with an empty cache.
+			try
+			{
+				if (fs::file f{g_uwp_pipeline_cache_path}; !g_uwp_pipeline_cache_path.empty() && f)
+					initial = f.to_vector<u8>();
+			}
+			catch (const std::exception& e)
+			{
+				rsx_log.error("UWP: could not read the saved pipeline cache %s (%s), starting empty", g_uwp_pipeline_cache_path, e.what());
+				initial.clear();
+			}
 			drv_cache_info.initialDataSize = initial.size();
 			drv_cache_info.pInitialData = initial.data();
 
