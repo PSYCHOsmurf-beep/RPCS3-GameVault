@@ -719,6 +719,14 @@ namespace uwp_frontend
 			std::string title, title_id = "?", version;
 			std::shared_ptr<icon_image> icon;
 			iso_archive archive(path);
+			// Game Vault: only PS3 discs. A PS2 / PS1 / PSP .iso on the same drive was listed by its file name and stopped
+			// with "Invalid file or folder" (players' logs 11-20..12-04: Madden NFL 2001, Ultimate Spider-Man, Harry Potter).
+			// An encrypted PS3 image without its key still opens here (only its files are scrambled), so it stays listed.
+			if (!archive.is_valid() || (!archive.exists("PS3_DISC.SFB") && !archive.exists("PS3_GAME")))
+			{
+				ui_log.notice("UWP: not a PS3 disc image, left out of the games list: %s", path);
+				return false;
+			}
 			if (archive.is_valid())
 			{
 				const psf::registry sfo = archive.open_psf("PS3_GAME/PARAM.SFO");
@@ -3137,7 +3145,15 @@ namespace uwp_frontend
 					"Put %s.dkey or %s.ird next to it, or use a decrypted copy.", stem, stem));
 				return false;
 			}
-			post_modal("Couldn't start the game", fmt::format("RPCS3 reported: %s\n\nDetails are in RPCS3.log (LocalState/rpcs3).", result));
+			// Game Vault: what to do, for the stops players hit most (players' logs 11-20..12-04)
+			std::string hint;
+			if (result == game_boot_result::invalid_file_or_folder)
+				hint = "Its files could not be read. They may still be encrypted or damaged, or it may not be a PS3 game. Use a decrypted PS3 copy.\n\n";
+			else if (result == game_boot_result::decryption_error)
+				hint = "A PlayStation Network game needs its license file (.rap) in RPCS3\\dev_hdd0\\home\\00000001\\exdata on the games drive. Put it there and start the game again.\n\n";
+			else if (result == game_boot_result::install_failed)
+				hint = "The package could not be installed. It may be incomplete or damaged: download it again.\n\n";
+			post_modal("Couldn't start the game", fmt::format("RPCS3 reported: %s\n\n%sDetails are in RPCS3.log (LocalState/rpcs3).", result, hint));
 			return false;
 		}
 
