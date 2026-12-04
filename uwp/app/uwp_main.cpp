@@ -2731,3 +2731,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 	app->Release();
 	return 0;
 }
+
+void uwp_run_main_queue_if_main_thread()
+{
+	if (g_main_thread_id && GetCurrentThreadId() == g_main_thread_id)
+		run_main_thread_queue();
+}
