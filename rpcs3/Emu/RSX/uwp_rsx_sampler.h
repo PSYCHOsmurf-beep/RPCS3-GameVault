@@ -16,6 +16,8 @@ namespace rsx
 		uwp_phase_fifo = 1, uwp_phase_fifo_idle, uwp_phase_method, uwp_phase_flip, uwp_phase_local_task,
 		uwp_phase_zcull, uwp_phase_fifo_wait, uwp_phase_ext_pause, uwp_phase_semaphore, uwp_phase_frame_limit,
 		uwp_phase_submit, uwp_phase_query, uwp_phase_fence, uwp_phase_invalidate, uwp_phase_fifo_fetch, uwp_phase_fifo_spin,
+		// inside "local task": a CPU thread's flush request, the texture cache update, the guest write-back
+		uwp_phase_flush_request, uwp_phase_tex_update, uwp_phase_guest_flush,
 		uwp_phase_count
 	};
 

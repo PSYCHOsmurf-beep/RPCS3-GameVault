@@ -113,7 +113,7 @@ namespace rsx
 	// heap, and the sampler also ends when the next RSX run starts (the old thread object is gone then).
 	static constexpr const char* g_uwp_phase_names[uwp_phase_count] = { "other", "fifo", "fifo idle", "method", "flip",
 		"local task", "zcull", "fifo wait", "external pause", "semaphore", "frame limit", "submit", "query", "fence",
-		"invalidate", "fifo fetch", "fifo spin" };
+		"invalidate", "fifo fetch", "fifo spin", "flush request", "texture cache update", "guest flush" };
 
 	static void uwp_rsx_sampler(const thread_base* rsx_thread, std::shared_ptr<atomic_t<bool>> stop, u32 run)
 	{
@@ -1482,6 +1482,9 @@ namespace rsx
 			if (!m_ctx->in_begin_end &&
 				m_surface_write_back_requested.exchange(false))
 			{
+#ifdef RPCS3_UWP
+				uwp_rsx_scope uwp_scope(uwp_phase_guest_flush);
+#endif
 				flush_guest_data();
 			}
 

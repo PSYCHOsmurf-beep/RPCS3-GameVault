@@ -2013,6 +2013,9 @@ bool VKGSRender::on_local_task(rsx::FIFO::state state)
 	{
 		if (m_flush_queue_mutex.try_lock())
 		{
+#ifdef RPCS3_UWP
+			rsx::uwp_rsx_scope uwp_scope(rsx::uwp_phase_flush_request);
+#endif
 			// TODO: Determine if a hard sync is necessary
 			// Pipeline barriers later may do a better job synchronizing than wholly stalling the pipeline
 			flush_command_queue();
@@ -2030,6 +2033,9 @@ bool VKGSRender::on_local_task(rsx::FIFO::state state)
 			//Only call when there are no waiters
 			if (const auto resources = res())
 			{
+#ifdef RPCS3_UWP
+				rsx::uwp_rsx_scope uwp_scope(rsx::uwp_phase_tex_update);
+#endif
 				resources->texture_cache.do_update();
 			}
 			m_ctx->graphics_state.clear(rsx::pipeline_state::framebuffer_reads_dirty);
