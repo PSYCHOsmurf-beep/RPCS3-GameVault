@@ -934,7 +934,14 @@ namespace fs
 
 		void sync() override
 		{
+#ifdef RPCS3_UWP
+			// RPCS3 for Game Vault: a flush that fails no longer ends the app. Ar nosurge's data install from a NAS to a USB
+			// drive died after 29 minutes on "The volume for a file has been externally altered" at a file's close (Xbox, 2026-12-04).
+			if (!FlushFileBuffers(m_handle))
+				g_tls_error = to_error(GetLastError());
+#else
 			ensure(FlushFileBuffers(m_handle)); // "file::sync"
+#endif
 		}
 
 		bool trunc(u64 length) override

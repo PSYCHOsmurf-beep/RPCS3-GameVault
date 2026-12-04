@@ -1721,7 +1721,14 @@ error_code sys_fs_close(ppu_thread& ppu, u32 fd)
 			return {CELL_EBADF, fd};
 		}
 
+#ifdef RPCS3_UWP
+		// RPCS3 for Game Vault: no flush at every close of a written file. On the Xbox games drive (USB) each one cost
+		// 20-60 ms, most of a data install's time per small file (Ar nosurge: ~7,000 files). Windows still writes the data;
+		// a game's own fsync (sys_fs_fsync) still flushes.
+		if (false)
+#else
 		if (!(file->mp.read_only && file->mp->flags & lv2_mp_flag::cache) && file->flags & CELL_FS_O_ACCMODE)
+#endif
 		{
 			// Special: Ensure temporary directory for gamedata writes will remain on disk before final gamedata commitment
 			file->file.sync(); // For cellGameContentPermit atomicity
