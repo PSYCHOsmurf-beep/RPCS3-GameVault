@@ -3126,6 +3126,17 @@ namespace uwp_frontend
 		{
 			ui_log.error("UWP: boot failed: %s", result);
 			set_status(fmt::format("Couldn't start it: %s", result), col_err);
+			if (result == game_boot_result::disc_key_missing)
+			{
+				// Game Vault: an encrypted disc image (Redump .iso) needs its key next to it; say which files, by name.
+				const usz cut = path.find_last_of("/\\");
+				std::string stem = cut == umax ? path : path.substr(cut + 1);
+				if (const usz dot = stem.find_last_of('.'); dot != umax && dot > 0)
+					stem.resize(dot);
+				post_modal("Couldn't start the game", fmt::format("This PS3 disc image is encrypted, and its key file is missing.\n\n"
+					"Put %s.dkey or %s.ird next to it, or use a decrypted copy.", stem, stem));
+				return false;
+			}
 			post_modal("Couldn't start the game", fmt::format("RPCS3 reported: %s\n\nDetails are in RPCS3.log (LocalState/rpcs3).", result));
 			return false;
 		}

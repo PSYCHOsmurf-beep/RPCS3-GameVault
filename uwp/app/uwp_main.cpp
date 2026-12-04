@@ -740,7 +740,11 @@ namespace
 			// The trackers (RPCS3 Spartan Test, PSYCHOsmurf): why a frame was late, sound running short, video memory,
 			// freezes. Notes in RPCS3.log; here too, so they reach the reports (the RSX samples at most 60 a run).
 			static std::atomic<u32> s_rsx_samples{0};
-			const bool tracker = text.starts_with("UWP short stalls") || text.starts_with("UWP audio:") ||
+			// Game Vault: the 10 s frame rate line ("UWP perf: 28.3 fps | RSX busy ...") every 30 s, so the reports show
+			// which games run slow for players (it reached only the telemetry server, which is off in Game Vault).
+			static std::atomic<u32> s_perf_lines{0};
+			const bool tracker = (text.starts_with("UWP perf:") && s_perf_lines++ % 3 == 0) ||
+				text.starts_with("UWP short stalls") || text.starts_with("UWP audio:") ||
 				text.starts_with("UWP VRAM") || text.starts_with("UWP stall:") ||
 				(text.starts_with("UWP RSX sampled") && s_rsx_samples++ < 60);
 			const bool keep = problem || tracker || text.starts_with("UWP:") || (channel == "SYS" && (text.starts_with("Serial:") ||
