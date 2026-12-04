@@ -214,10 +214,13 @@ namespace
 		if (cut == std::wstring::npos || cut < 2)
 			return false;
 		folder.resize(cut);
-		if (folder.size() == 2)
+		// RPCS3 hands Windows "\\?\E:\..." (to_wchar adds the long path prefix): look past it. Without this the
+		// open-up never ran (Xbox 2026-12-04: "folders opened up 0", every new file still ~0.3 s by the broker).
+		const size_t at = folder.rfind(L"\\\\?\\", 0) == 0 ? 4 : 0;
+		if (folder.size() == at + 2)
 			folder += L'\\'; // the drive root
-		if (folder.size() < 3 || folder[1] != L':')
-			return false; // only drive paths (not \\?\ or the app's own folders by other names)
+		if (folder.size() < at + 3 || folder[at + 1] != L':')
+			return false; // only drive paths (not UNC paths)
 
 		static std::mutex lock;
 		static std::set<std::wstring> tried;
