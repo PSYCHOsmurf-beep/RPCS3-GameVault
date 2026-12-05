@@ -502,72 +502,6 @@ namespace
 		return note;
 	}
 
-	// RPCS3 for Game Vault (test): why making a file on the games drive needs the broker (~0.35 s a file):
-	// the drive's file system, whether the app's own call can make a file in dev_hdd0, its parent and the drive root,
-	// and whether the broker hands out a folder handle that may change the folder's permissions
-	void probe_drive_access(const std::string& hdd0)
-	{
-		std::wstring dir; for (const char ch : hdd0) dir += static_cast<wchar_t>(static_cast<unsigned char>(ch)); // drive paths here are ASCII
-		for (auto& c : dir)
-			if (c == L'/')
-				c = L'\\';
-		while (!dir.empty() && dir.back() == L'\\')
-			dir.pop_back();
-		if (dir.size() < 3 || dir[1] != L':')
-			return;
-
-		std::string text;
-		const auto try_make = [&](const std::wstring& folder, const char* what)
-		{
-			const std::wstring file = folder + L"\\gv_probe.tmp";
-			LARGE_INTEGER c0, c1, f;
-			QueryPerformanceFrequency(&f);
-			QueryPerformanceCounter(&c0);
-			const HANDLE h = CreateFileW(file.c_str(), GENERIC_READ | GENERIC_WRITE | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, nullptr);
-			const DWORD err = h == INVALID_HANDLE_VALUE ? GetLastError() : 0;
-			if (h != INVALID_HANDLE_VALUE)
-				CloseHandle(h);
-			QueryPerformanceCounter(&c1);
-			QueryPerformanceCounter(&c0);
-			const HANDLE hb = CreateFileFromAppW(file.c_str(), GENERIC_READ | GENERIC_WRITE | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, nullptr);
-			const DWORD errb = hb == INVALID_HANDLE_VALUE ? GetLastError() : 0;
-			if (hb != INVALID_HANDLE_VALUE)
-				CloseHandle(hb);
-			LARGE_INTEGER c2;
-			QueryPerformanceCounter(&c2);
-			text += fmt::format("; %s: own call %s, broker %s in %.0f ms", what, err ? fmt::format("error %u", err) : std::string("works"),
-				errb ? fmt::format("error %u", errb) : std::string("works"), (c2.QuadPart - c0.QuadPart) * 1000.0 / f.QuadPart);
-		};
-
-		try_make(dir, "dev_hdd0");
-		const auto parent = dir.substr(0, dir.find_last_of(L'\\'));
-		if (parent.size() > 2)
-			try_make(parent, "its parent");
-		try_make(dir.substr(0, 2), "drive root");
-		try_make(dir + L"\\game", "dev_hdd0\\game");
-
-		const HANDLE hd = CreateFileFromAppW(dir.c_str(), READ_CONTROL | WRITE_DAC, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
-		if (hd == INVALID_HANDLE_VALUE)
-			text += fmt::format("; broker folder handle with permission change: error %u", GetLastError());
-		else
-		{
-			wchar_t fsname[MAX_PATH]{};
-			DWORD flags = 0;
-			GetVolumeInformationByHandleW(hd, nullptr, 0, nullptr, nullptr, &flags, fsname, MAX_PATH);
-			text += fmt::format("; broker folder handle with permission change: works; file system %s (flags 0x%x)", [&]() { std::string a; for (const wchar_t* w = fsname; *w; w++) a += static_cast<char>(*w); return a; }(), flags);
-			CloseHandle(hd);
-		}
-		const HANDLE hr = CreateFileFromAppW(dir.c_str(), READ_CONTROL, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
-		if (hr != INVALID_HANDLE_VALUE)
-		{
-			wchar_t fsname[MAX_PATH]{};
-			GetVolumeInformationByHandleW(hr, nullptr, 0, nullptr, nullptr, nullptr, fsname, MAX_PATH);
-			text += fmt::format("; file system %s", [&]() { std::string a; for (const wchar_t* w = fsname; *w; w++) a += static_cast<char>(*w); return a; }());
-			CloseHandle(hr);
-		}
-		sys_log.success("UWP drive probe%s", text);
-	}
-
 	std::string wide_to_utf8(const wchar_t* s)
 	{
 		const int n = WideCharToMultiByte(CP_UTF8, 0, s, -1, nullptr, 0, nullptr, nullptr);
@@ -1253,7 +1187,6 @@ namespace
 			logs::set_init({});
 			sys_log.always()("UWP: %s", storage_note);
 			sys_log.always()("UWP: %s", place_hdd());
-			std::thread([h = std::string(g_cfg_vfs.get(g_cfg_vfs.dev_hdd0))]() { probe_drive_access(h); }).detach(); // test build only
 
 			// Any fatal log line (e.g. a dying RSX thread, which doesn't stop the emulator) turns the screen red.
 			// Except the patch engine's (PAT): it logs a broken user patch.yml as fatal, skips that file and the
