@@ -1395,8 +1395,16 @@ namespace
 			// 36+ minutes on the first boot on the Xbox. Without it only the modules that load get
 			// compiled (the rest when first used). An empty LocalState/precompile file turns it on.
 			g_cfg.core.llvm_precompilation.set(fs::is_file(g_local_dir + "precompile"));
-			// Measured on the Xbox XMB: Mega SPU blocks are safe and marginally faster.
-			g_cfg.core.spu_block_size.set(spu_block_size_type::mega);
+			// SPU blocks: RPCS3's default (Safe) for every game (PSYCHOsmurf / Spartan Test). Mega came from a measurement
+			// on the XMB only (0.1.30.0, "marginally faster"); in games it needed Safe overrides one by one (Portal 2,
+			// Blur, Demon's Souls, Ace Combat AH, Mortal Kombat KE), and Journey NPEA00438 stopped on the same SPURS
+			// "Unknown STOP code 0x0" as Demon's Souls with Mega. A game proven faster with Mega gets it through its
+			// built-in game settings. An empty LocalState/spu_blocks_mega file brings Mega back for every game (A/B test).
+			{
+				const bool mega = fs::is_file(g_local_dir + "spu_blocks_mega");
+				g_cfg.core.spu_block_size.set(mega ? spu_block_size_type::mega : spu_block_size_type::safe);
+				sys_log.always()("UWP: SPU block size: %s (Spartan default Safe)", mega ? "Mega (LocalState/spu_blocks_mega)" : "Safe");
+			}
 			// The shader interpreter costs ~1.5 GB of the 5 GB and ~20 s of XMB load on the Xbox,
 			// with no fps gain; Relaxed ZCULL Sync breaks RSX pipelines on Dozen.
 			g_cfg.video.shadermode.set(shader_mode::async_recompiler);
