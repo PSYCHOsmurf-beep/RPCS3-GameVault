@@ -232,6 +232,13 @@ namespace uwp_shader_share
 	// rsx_cache.h shaders_cache::load(), before the cache folder is read.
 	void on_cache_load(const std::string& root_path, const std::string& pipeline_class, const std::string& version)
 	{
+		// RPCS3 Spartan Test (PSYCHOsmurf / Spartan Test): no shader sharing. The test app is not Game Vault, does not
+		// use its shader server, and measures its own shader caches.
+		if constexpr (true)
+		{
+			gvs_log.notice("Shader sharing: off (RPCS3 Spartan Test)");
+			return;
+		}
 		const u32 session = ++g_session;
 		game_set g;
 		g.root = root_path;
