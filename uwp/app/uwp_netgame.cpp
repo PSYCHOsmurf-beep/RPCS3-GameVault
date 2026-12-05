@@ -21,6 +21,8 @@
 #include <fcntl.h>
 
 #include <algorithm>
+#include <atomic>
+#include <future>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -351,6 +353,15 @@ namespace uwp_netgame
 			using piece = std::shared_ptr<const std::vector<u8>>;
 			static constexpr u64 c_cache_bytes = 64ull << 20;
 
+			// whether a piece is kept, without counting it as a read from the cache
+			bool has_piece(const std::string& p, u64 chunk)
+			{
+				std::lock_guard lock(m_cache_mutex);
+				return m_pieces.contains(piece_key(p, chunk));
+			}
+
+			std::atomic<u64> m_read_ahead{0}; // pieces fetched ahead while the game was busy with the one before
+
 			piece cached_piece(const std::string& p, u64 chunk)
 			{
 				std::lock_guard lock(m_cache_mutex);
@@ -382,8 +393,8 @@ namespace uwp_netgame
 				}
 				// how the cache does, now and then (pieces = 1 MB reads over the network)
 				if (++m_misses % 256 == 0)
-					net_log.success("NAS cache: %u pieces read, %u reads from the cache, %u reopens without a new handle, %u MB kept | network: %.1f MB/s while reading, %u requests of up to %u KB, %.1f ms each",
-						m_misses, m_hits, m_reopens_saved, m_cached >> 20, m_read_us ? m_read_bytes / 1.048576 / m_read_us : 0.,
+					net_log.success("NAS cache: %u pieces read (%u of them ahead), %u reads from the cache, %u reopens without a new handle, %u MB kept | network: %.1f MB/s while reading, %u requests of up to %u KB, %.1f ms each",
+						m_misses, m_read_ahead.load(), m_hits, m_reopens_saved, m_cached >> 20, m_read_us ? m_read_bytes / 1.048576 / m_read_us : 0.,
 						m_preads, m_max_read >> 10, m_preads ? m_read_us / 1000. / m_preads : 0.);
 			}
 
@@ -499,7 +510,12 @@ namespace uwp_netgame
 			{
 			}
 
-			~nas_file() override { m_dev->close(m_path, m_fh, m_gen); }
+			~nas_file() override
+			{
+				if (m_ahead.valid())
+					m_ahead.wait();
+				m_dev->close(m_path, m_fh, m_gen);
+			}
 
 			fs::stat_t get_stat() override { return m_stat; }
 			bool trunc(u64) override { fs::g_tls_error = fs::error::acces; return false; }
@@ -556,6 +572,9 @@ namespace uwp_netgame
 			{
 				if (m_last && m_last_chunk == chunk)
 					return m_last;
+				if (m_ahead.valid() && m_ahead_chunk == chunk)
+					m_ahead.wait(); // being fetched ahead: wait for it rather than asking the share twice
+				const bool in_order = chunk == 0 || (m_last && m_last_chunk + 1 == chunk);
 				nas_device::piece got = m_dev->cached_piece(m_path, chunk);
 				if (!got)
 				{
@@ -572,6 +591,29 @@ namespace uwp_netgame
 				}
 				m_last = got;
 				m_last_chunk = chunk;
+				// RPCS3 for Game Vault: a file read in order gets its next piece fetched while the game works on this one
+				// (Ar nosurge's install, 12-04: the network sat idle while each piece was written to the USB drive, 6.5 of 11 min reading)
+				const u64 next = chunk + 1;
+				if (in_order && next * c_chunk < m_stat.size)
+				{
+					if (m_ahead.valid())
+						m_ahead.wait();
+					if (!m_dev->has_piece(m_path, next))
+					{
+						m_ahead_chunk = next;
+						m_ahead = std::async(std::launch::async, [this, next]()
+						{
+							const u64 at = next * c_chunk;
+							const usz len = static_cast<usz>(std::min<u64>(c_chunk, m_stat.size - at));
+							auto data = std::make_shared<std::vector<u8>>(len);
+							if (m_dev->read_at(m_path, &m_fh, &m_gen, at, data->data(), len))
+							{
+								m_dev->m_read_ahead++;
+								m_dev->keep_piece(m_path, next, std::move(data));
+							}
+						});
+					}
+				}
 				return got;
 			}
 
@@ -583,6 +625,8 @@ namespace uwp_netgame
 			u64 m_gen = 0;
 			std::mutex m_mutex;
 			nas_device::piece m_last; // the piece read last, without the cache's lock
+			std::future<void> m_ahead; // the next piece, being fetched ahead
+			u64 m_ahead_chunk = ~0ull;
 			u64 m_last_chunk = 0;
 		};
 
