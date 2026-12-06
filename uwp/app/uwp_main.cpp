@@ -1081,6 +1081,12 @@ namespace
 				// Players' logs: 39 timeouts in 8 Twisted Metal runs, 3 stopped. Xbox 2026-12-04: same event 5 min, no stop, ~6.6 fps.
 				{"BCUS98106", "Twisted Metal", "Core:\n  Stub PPU Traps: 1\nVideo:\n  Disable Asynchronous Memory Manager: true\n  Driver Recovery Timeout: 10000000\nNet:\n  Internet enabled: Disconnected\n"},
 				{"BCES01084", "Twisted Metal", "Core:\n  Stub PPU Traps: 1\nVideo:\n  Disable Asynchronous Memory Manager: true\n  Driver Recovery Timeout: 10000000\nNet:\n  Internet enabled: Disconnected\n"},
+				// RPCS3 for Game Vault: Need for Speed: Carbon hangs on the EA logo's last frame: it opens the video
+				// decoder for its intro movie (cellVdecOpen + StartSeq) and never gets a picture from RPCS3's HLE
+				// libvdec, so it waits forever (still flipping at 59 fps, no further file reads). On PC the
+				// RPCS3 forums get past the intros with libvdec.sprx as LLE, the same setting here.
+				{"BLUS30016", "Need for Speed: Carbon", "Core:\n  Libraries Control: [libvdec.sprx:lle]\n"},
+				{"BLES00020", "Need for Speed: Carbon", "Core:\n  Libraries Control: [libvdec.sprx:lle]\n"},
 			};
 
 			for (const auto& game : s_games)
