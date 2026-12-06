@@ -1395,8 +1395,12 @@ namespace
 			// 36+ minutes on the first boot on the Xbox. Without it only the modules that load get
 			// compiled (the rest when first used). An empty LocalState/precompile file turns it on.
 			g_cfg.core.llvm_precompilation.set(fs::is_file(g_local_dir + "precompile"));
-			// Measured on the Xbox XMB: Mega SPU blocks are safe and marginally faster.
-			g_cfg.core.spu_block_size.set(spu_block_size_type::mega);
+			// SPU block size: Safe, RPCS3's own default (it was Mega, measured only on the XMB). With Mega, Demon's Souls,
+			// Ace Combat Assault Horizon and Journey stopped on "Unknown STOP code 0x0", and 10 per-game Safe entries had
+			// piled up. 12-05 A/B on the Series X, warm caches: Twisted Metal 7.7 vs 7.6 fps, Dragon's Crown and Earth
+			// Defense Force 2025 59.9 both, no stops (PSYCHOsmurf / Spartan Test's finding). A game shown to need Mega
+			// can get it back with a built-in entry "Core:\n  SPU Block Size: Mega\n".
+			g_cfg.core.spu_block_size.set(spu_block_size_type::safe);
 			// The shader interpreter costs ~1.5 GB of the 5 GB and ~20 s of XMB load on the Xbox,
 			// with no fps gain; Relaxed ZCULL Sync breaks RSX pipelines on Dozen.
 			g_cfg.video.shadermode.set(shader_mode::async_recompiler);
