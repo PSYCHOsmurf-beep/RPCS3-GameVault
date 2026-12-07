@@ -13,6 +13,7 @@
 #include <winsock2.h>
 #include "winrt_min.h"
 #include "uwp_frontend.h"
+#include "uwp_netgame.h"
 #include "uwp_localized.h"
 #include "uwp_telemetry.h"
 #include "uwp_xaml.h"
@@ -2356,9 +2357,53 @@ namespace
 		// Over a picture, only when a compile has run 1.5 s (short on-demand compiles don't flash it).
 		const bool long_compile = compiling && now - compile_since >= std::chrono::milliseconds(1500);
 
-		if (frame_live || (have_frame && !long_compile) || (!compiling && (text.empty() || st == shell_state::running)))
+		// Game Vault (2026-12-07): two waits that showed nothing. The game started but has drawn nothing yet and nothing
+		// compiles (it loads from the USB drive or the NAS: Soulcalibur IV from the NAS was black for 45 s): "Starting
+		// the game" after 2 s. And a NAS read that hasn't been answered for 5 s, over the game too (a Journey Collector's
+		// Edition read waited 339 s with the picture frozen): "Waiting for the network drive". Both keep View + Menu, so a
+		// player can quit instead of closing the app.
+		static bool was_starting = false;
+		static auto starting_since = std::chrono::steady_clock::now();
+		const bool starting_now = !have_frame && !compiling && text.empty();
+		if (starting_now && !was_starting)
+			starting_since = now;
+		was_starting = starting_now;
+		const bool starting = starting_now && now - starting_since >= std::chrono::seconds(2);
+		const u64 nas_wait_ms = uwp_netgame::read_wait_ms();
+		const bool nas_wait = nas_wait_ms >= 5000;
+
+		if (!nas_wait && !starting && (frame_live || (have_frame && !long_compile) || (!compiling && (text.empty() || st == shell_state::running))))
 		{
 			showing = false;
+			return;
+		}
+		if (nas_wait || (starting && !compiling))
+		{
+			if (!showing)
+			{
+				showing = true;
+				if (now - last_shown > std::chrono::seconds(10))
+					since = now;
+			}
+			last_shown = now;
+			const u64 secs = std::chrono::duration_cast<std::chrono::seconds>(now - since).count();
+			ov.loading = true;
+			ov.loading_over_game = have_frame;
+			ov.loading_pausable = true;
+			ov.loading_done = 0;
+			ov.loading_total = 0;
+			if (nas_wait)
+			{
+				ov.loading_title = "Waiting for the network drive";
+				ov.loading_detail = fmt::format("The game is read from your NAS or PC, and it hasn't answered for %u s. The game goes on by itself "
+					"when it does; check the network if this takes long.\n\nTo quit the game, hold View + Menu.", nas_wait_ms / 1000);
+			}
+			else
+			{
+				ov.loading_title = "Starting the game";
+				ov.loading_detail = fmt::format("%u:%02u elapsed. The game is loading; a game on a NAS or a slow USB drive takes longer, most of all "
+					"the first time.\n\nTo quit the game, hold View + Menu.", secs / 60, secs % 60);
+			}
 			return;
 		}
 		// The elapsed time covers the whole compile (file by file, stage by stage, with short gaps between):
