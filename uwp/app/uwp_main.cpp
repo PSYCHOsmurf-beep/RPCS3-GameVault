@@ -910,7 +910,23 @@ namespace
 		g_emu_callbacks.get_audio_enumerator = [](u64) -> std::shared_ptr<audio_device_enumerator> { return std::make_shared<null_enumerator>(); };
 
 		// The RSX thread picks the backend (Vulkan or Null) from g_cfg.video.renderer itself.
-		g_emu_callbacks.init_gs_render = [](utils::serial* ar) { rsx::create_render_thread(ar); };
+		g_emu_callbacks.init_gs_render = [](utils::serial* ar)
+		{
+			// Game Vault (2026-12-07): the settings this game really runs with (global + built-in + custom config), in one
+			// "UWP:" line so it reaches the report log and the players' logs; RPCS3's own settings dump doesn't. Frame limit
+			// PS3 Native vs Auto alone moved J-Stars and RB2 between ~22 and 30-60 fps on one console.
+			sys_log.notice("UWP: settings: frame limit %s, vsync %s, vblank %s, clocks %s%%, SPU block %s, SPURS threads %s, "
+				"SPU loop detection %s, XFloat %s, preferred SPU threads %s, sleep timers %s, shaders %s, WCB %s, strict %s, "
+				"MT RSX %s, resolution %s%%, VRAM limit %s MB",
+				g_cfg.video.frame_limit.to_string(), g_cfg.video.vsync.to_string(), g_cfg.video.vblank_rate.to_string(),
+				g_cfg.core.clocks_scale.to_string(), g_cfg.core.spu_block_size.to_string(), g_cfg.core.max_spurs_threads.to_string(),
+				g_cfg.core.spu_loop_detection.to_string(), g_cfg.core.spu_xfloat_accuracy.to_string(),
+				g_cfg.core.preferred_spu_threads.to_string(), g_cfg.core.sleep_timers_accuracy.to_string(),
+				g_cfg.video.shadermode.to_string(), g_cfg.video.write_color_buffers.to_string(),
+				g_cfg.video.strict_rendering_mode.to_string(), g_cfg.video.multithreaded_rsx.to_string(),
+				g_cfg.video.resolution_scale_percent.to_string(), g_cfg.video.vk.vram_allocation_limit.to_string());
+			rsx::create_render_thread(ar);
+		};
 		g_emu_callbacks.close_gs_frame = []() {};
 		g_emu_callbacks.get_gs_frame = []() -> std::unique_ptr<GSFrameBase> { return std::make_unique<uwp_gs_frame>(); };
 		g_emu_callbacks.replace_gs_frame = []() -> std::unique_ptr<GSFrameBase> { return std::make_unique<uwp_gs_frame>(); };
@@ -1061,6 +1077,12 @@ namespace
 				// froze for 0.7-1.4 s in present and texture upload; with 1024 on the same console 16.4 -> 1.8 slow
 				// frames a minute, 30 fps held (Spartan). Only this game: the rest need the 1536.
 				{"BCAS20186", "Bleach: Soul Ignition", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 1024\n"},
+				// J-Stars Victory VS+ and Dragon Ball: Raging Blast 2: with Frame limit PS3 Native the flip waits for the next
+				// vblank, so J-Stars sits at 21-22 fps (Auto 29-30) and RB2 fights at ~22 fps instead of 60, the game itself
+				// running about 1/3 slow (Xbox Series X 2026-12-07, 2 runs each). RPCS3's default is Auto; these keep it when
+				// a player picks PS3 Native for every game.
+				{"BLES02136", "J-Stars Victory VS+", "Video:\n  Frame limit: Auto\n"},
+				{"BLES00978", "Dragon Ball: Raging Blast 2", "Video:\n  Frame limit: Auto\n"},
 				// Demon's Souls: with SPU blocks Mega (the app's default) a SPURS thread stopped on "Unknown STOP code 0x0"
 				// (3 consoles, 11-25..12-03), and without Write Color Buffers the 3D world is black (only the HUD shows).
 				// Safe + Write Color Buffers (the RPCS3 blog's settings): Xbox 2026-12-03, BLUS30443 from a NAS, tutorial
