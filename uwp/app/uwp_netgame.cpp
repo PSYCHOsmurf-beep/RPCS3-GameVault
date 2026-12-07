@@ -36,6 +36,10 @@ namespace uwp_netgame
 {
 	namespace
 	{
+		// When the network read under way started (get_system_time()), 0 when none: the "Waiting for the network drive"
+		// screen. One read runs at a time (read_at holds the share's mutex).
+		atomic_t<u64> s_read_since{0};
+
 		// libsmb2 (include/smb2/libsmb2.h): the few calls used; the library is loaded at run time
 		struct smb2_context;
 		struct smb2fh;
@@ -278,6 +282,8 @@ namespace uwp_netgame
 			bool read_at(const std::string& p, smb2fh** fh, u64* gen, u64 at, u8* buf, usz len)
 			{
 				std::lock_guard lock(m_mutex);
+				s_read_since = get_system_time();
+				struct read_done { ~read_done() { s_read_since = 0; } } done_on_return;
 				// How long the failed read took and libsmb2's reason: a Journey Collector's Edition install from the NAS sat
 				// 339 s on one read before it failed, though the connection's timeout is 15 s (2026-12-07, once).
 				u64 failed_us = 0;
@@ -823,5 +829,12 @@ namespace uwp_netgame
 		const std::string result = leaf.empty() ? root : root + "/" + leaf;
 		net_log.notice("network game %s\\%s\\%s opened in %u ms -> %s", server, share, path, GetTickCount64() - start, result);
 		return result;
+	}
+
+	u64 read_wait_ms()
+	{
+		const u64 since = s_read_since;
+		const u64 now = get_system_time();
+		return since && now > since ? (now - since) / 1000 : 0;
 	}
 }
