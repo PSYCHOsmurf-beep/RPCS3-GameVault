@@ -1090,6 +1090,12 @@ namespace
 				// Players' logs: 39 timeouts in 8 Twisted Metal runs, 3 stopped. Xbox 2026-12-04: same event 5 min, no stop, ~6.6 fps.
 				{"BCUS98106", "Twisted Metal", "Core:\n  Stub PPU Traps: 1\nVideo:\n  Disable Asynchronous Memory Manager: true\n  Driver Recovery Timeout: 10000000\nNet:\n  Internet enabled: Disconnected\n"},
 				{"BCES01084", "Twisted Metal", "Core:\n  Stub PPU Traps: 1\nVideo:\n  Disable Asynchronous Memory Manager: true\n  Driver Recovery Timeout: 10000000\nNet:\n  Internet enabled: Disconnected\n"},
+				// J-Stars Victory VS+ and Dragon Ball: Raging Blast 2: with Frame limit PS3 Native the flip waits for the next
+				// vblank, so J-Stars sits at 21-22 fps (Auto 29-30) and RB2 fights at ~22 fps instead of 60, the game itself
+				// running about 1/3 slow (Xbox Series X 2026-12-07, 2 runs each). RPCS3's default is Auto; these keep it when
+				// a player picks PS3 Native for every game.
+				{"BLES02136", "J-Stars Victory VS+", "Video:\n  Frame limit: Auto\n"},
+				{"BLES00978", "Dragon Ball: Raging Blast 2", "Video:\n  Frame limit: Auto\n"},
 			};
 
 			for (const auto& game : s_games)
