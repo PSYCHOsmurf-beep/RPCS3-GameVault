@@ -18,6 +18,7 @@
 #include <dxgi1_3.h>
 
 #include <atomic>
+#include <mutex>
 #include <deque>
 #include <optional>
 #include <unordered_map>
