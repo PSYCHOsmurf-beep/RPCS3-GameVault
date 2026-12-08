@@ -17,6 +17,7 @@ again. A setting marked "config file only" isn't in that menu yet, so it goes in
 | J-Stars Victory VS+ | BLES02136 | GPU: Frame limit: Auto | 21-22 fps instead of 29-30 in menus and fights when Frame limit is PS3 Native | Built into the app (`uwp_main.cpp`); Series X, 2026-12-07 |
 | Dragon Ball: Raging Blast 2 | BLES00978 | GPU: Frame limit: Auto | Fights at ~22 fps instead of 60 (the game runs about 1/3 slow), menus 24 instead of 60, when Frame limit is PS3 Native | Built into the app (`uwp_main.cpp`); Series X, 2026-12-07 |
 | Minecraft: PlayStation 3 Edition | BLES01976, BLUS31426, NPEB01899, NPUB31419 | Network: Network: Disconnected | With the network connected and no PSN, a new world stays on "Finalizing" | Built into the app (`uwp_main.cpp`) |
+| Bleach: Soul Ignition | BCAS20186 | GPU: Frame limit: Auto; `VRAM allocation limit (MB): 1024` | With Frame limit PS3 Native the game stops for good as the first Story battle loads (Episode 01) and the app closes | Built into the app (`uwp_main.cpp`); Series X, RPCS3 for Game Vault 1681: 3 of 3 runs stopped with PS3 Native, 0 of 3 with Auto |
 
 Portal 2 and Minecraft already get these settings automatically from the app's built-in game
 settings. They are listed here too, so the table stays complete if those move out of the code.

@@ -1075,7 +1075,12 @@ namespace
 				// Bleach: Soul Ignition: with 1536 MB its video memory sat at 1152 of the 1228 MB budget and frames
 				// froze for 0.7-1.4 s in present and texture upload; with 1024 on the same console 16.4 -> 1.8 slow
 				// frames a minute, 30 fps held (Spartan). Only this game: the rest need the 1536.
-				{"BCAS20186", "Bleach: Soul Ignition", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 1024\n"},
+				// Frame limit Auto: with PS3 Native the game stops for good about 15 s after the first Story battle starts
+				// loading (Episode 01, after loadingCharaIchigoImg.spk): no new frame, main thread in sys_semaphore_wait,
+				// every SPU idle, RSX waiting in flip on NV406E_SEMAPHORE_ACQUIRE, then the app is gone. RPCS3 for Game
+				// Vault 1681 as released: 3 of 3 runs (Xbox Series X 2026-12-09); a 1681-based test build: 1 of 2. With
+				// Auto, 3 runs went into that battle and back to the menu several times without a stop.
+				{"BCAS20186", "Bleach: Soul Ignition", "Video:\n  Frame limit: Auto\n  Vulkan:\n    VRAM allocation limit (MB): 1024\n"},
 				// Demon's Souls: with SPU blocks Mega (the app's default) a SPURS thread stopped on "Unknown STOP code 0x0"
 				// (3 consoles, 11-25..12-03), and without Write Color Buffers the 3D world is black (only the HUD shows).
 				// Safe + Write Color Buffers (the RPCS3 blog's settings): Xbox 2026-12-03, BLUS30443 from a NAS, tutorial
