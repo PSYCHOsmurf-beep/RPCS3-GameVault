@@ -350,6 +350,15 @@ namespace vk
 				for (uint index = 0; index < num_draw_buffers; ++index)
 					properties.state.enable_blend(index, VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD, VK_BLEND_OP_ADD);
 				break;
+			case rsx::logic_op::logic_invert:
+				// Game Vault: INVERT (dst = 1 - dst) as a blend, src * (1 - dst): exact for the white or opaque source an
+				// invert pass draws. BLEACH: Soul Resurreccion inverts the alpha of each letter in a 96x96 scratch target
+				// to make its outline; drawn as a plain write, the letters came out fat and embossed.
+				for (uint index = 0; index < num_draw_buffers; ++index)
+					properties.state.enable_blend(index, VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR, VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA, VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD, VK_BLEND_OP_ADD);
+				if (static atomic_t<bool> s_logged_invert = false; !s_logged_invert.exchange(true))
+					rsx_log.always()("UWP: logic op INVERT drawn as a blend, src * (1 - dst)");
+				break;
 			default:
 				if (static atomic_t<bool> s_logged = false; !s_logged.exchange(true))
 					rsx_log.todo("UWP: logic op 0x%x drawn without it (D3D12 has logic ops for UINT targets only)", static_cast<u32>(blend.logic_operation));
