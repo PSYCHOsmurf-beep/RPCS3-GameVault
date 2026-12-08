@@ -1370,6 +1370,26 @@ void VKGSRender::gv_log_draw_state()
 		+bl.r, +bl.g, +bl.b, +bl.a,
 		::size32(m_draw_buffers), m_draw_fbo ? m_draw_fbo->width() : 0u, m_draw_fbo ? m_draw_fbo->height() : 0u,
 		static_cast<int>(r->surface_depth_fmt()));
+
+	// Game Vault: the colour target's format, the alpha test, and per fragment texture: PS3 format (l = linear),
+	// size, channel remap, filters, the Vulkan view format, where the image came from (1 upload, 2/4 blit,
+	// 8 render target, 16 DMA) and whether the draw reads its own target (BLEACH: Soul Resurreccion's letters
+	// come out fat with a grey middle; they are built in a 96x96 target, PC draws them thin).
+	key += fmt::format(" cfmt %d | atest f%d ref %g", static_cast<int>(r->surface_color()), static_cast<int>(r->alpha_func()), r->alpha_ref());
+	u32 shown = 0;
+	for (u32 textures_ref = m_ctx->program.fp_metadata.referenced_textures_mask, i = 0; textures_ref && shown < 3; textures_ref >>= 1, ++i)
+	{
+		const auto& tex = r->fragment_textures[i];
+		if (!(textures_ref & 1) || !tex.enabled())
+			continue;
+		shown++;
+		const auto* desc = static_cast<const vk::texture_cache::sampled_image_descriptor*>(m_fs_sampler_descriptors[i].get());
+		const vk::image_view* view = desc ? desc->image_handle : nullptr;
+		key += fmt::format(" | t%u fmt 0x%02x%s %ux%u remap 0x%04x min %d mag %d vk %d ctx %d cyc %d", i,
+			tex.format() & ~(CELL_GCM_TEXTURE_LN | CELL_GCM_TEXTURE_UN), (tex.format() & CELL_GCM_TEXTURE_LN) ? "l" : "",
+			+tex.width(), +tex.height(), tex.remap() & 0xffff, static_cast<int>(tex.min_filter()), static_cast<int>(tex.mag_filter()),
+			view ? static_cast<int>(view->info.format) : -1, desc ? static_cast<int>(desc->upload_context) : -1, desc ? +desc->is_cyclic_reference : -1);
+	}
 	s_states[key]++;
 	s_draws++;
 
