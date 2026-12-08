@@ -15,6 +15,7 @@ again. A setting marked "config file only" isn't in that menu yet, so it goes in
 | Portal 2 | BLUS30732, BLES01222 | CPU: SPU block size: Safe, SPU loop detection: on; `Max SPURS Threads: 4` (config file only) | 22 fps instead of 27 in a big test chamber, with slow frames | Built into the app (`uwp_main.cpp`) |
 | Blur | BLUS30295, BLES00759, BLJM60244 | CPU: SPU block size: Safe, SPU loop detection: on; `Max SPURS Threads: 4`; GPU: Write Color Buffers: on | No picture (no Write Color Buffers); endless loading spinner after the intro (SPU blocks Mega); menus 10-13 fps instead of 22-27 (6 SPURS threads). The first race can still run out of memory while it loads | Built into RPCS3 for Game Vault (`uwp_main.cpp`); Series X, firmware 4.93 |
 | Minecraft: PlayStation 3 Edition | BLES01976, BLUS31426, NPEB01899, NPUB31419 | Network: Network: Disconnected | With the network connected and no PSN, a new world stays on "Finalizing" | Built into the app (`uwp_main.cpp`) |
+| Bleach: Soul Ignition | BCAS20186 | GPU: Frame limit: Auto; `VRAM allocation limit (MB): 1024` | With Frame limit PS3 Native the game stops for good as the first Story battle loads (Episode 01) and the app closes | Built into the app (`uwp_main.cpp`); Series X, RPCS3 for Game Vault 1681: 3 of 3 runs stopped with PS3 Native, 0 of 3 with Auto |
 
 Portal 2 and Minecraft already get these settings automatically from the app's built-in game
 settings. They are listed here too, so the table stays complete if those move out of the code.
