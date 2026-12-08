@@ -263,6 +263,31 @@ namespace
 		return GetLastError() == ERROR_ACCESS_DENIED;
 	}
 
+	// RPCS3 for Game Vault: the broker now and then refuses a look-up it granted a moment before. BLEACH: Soul
+	// Ignition stat'ed mainMenuImg.spk on the games drive fine at 1:26 and got "access denied" from the broker at
+	// 6:58 (Xbox 2026-12-08); sys_fs_stat has no answer for that error and the game stopped with "unknown error Access
+	// violation". Read-only look-ups (stat, folder listing, opens for reading) refused by the broker are asked again up
+	// to 3 times, 20/40/80 ms apart: a path that is really off limits costs 140 ms more, writes are never retried.
+	std::atomic<unsigned> g_uwp_broker_retried{0}, g_uwp_broker_saved{0};
+
+	template <typename F, typename P>
+	auto uwp_broker_retry(F&& call, P failed)
+	{
+		auto r = call();
+		for (DWORD i = 1; i <= 3 && failed(r) && uwp_access_denied(); i++)
+		{
+			g_uwp_broker_retried++;
+			Sleep(10u << i); // 20, 40, 80 ms
+			r = call();
+			if (!failed(r))
+				g_uwp_broker_saved++;
+		}
+		return r;
+	}
+
+	bool uwp_bad_handle(HANDLE h) { return h == INVALID_HANDLE_VALUE; }
+	bool uwp_false(BOOL b) { return !b; }
+
 	HANDLE uwp_CreateFileW(LPCWSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD flags, HANDLE tmpl)
 	{
 		const auto t0 = uwp_now_us();
@@ -292,8 +317,10 @@ namespace
 			HANDLE hb = uwp_security().ok ? CreateFileFromAppW(name, access | READ_CONTROL | WRITE_DAC, share, sa, disp, flags, tmpl) : INVALID_HANDLE_VALUE;
 			if (hb != INVALID_HANDLE_VALUE)
 				uwp_grant_self(hb, (flags & FILE_FLAG_BACKUP_SEMANTICS) != 0);
-			else
+			else if (creating || (access & (GENERIC_WRITE | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE)) || disp == TRUNCATE_EXISTING)
 				hb = CreateFileFromAppW(name, access, share, sa, disp, flags, tmpl);
+			else
+				hb = uwp_broker_retry([&] { return CreateFileFromAppW(name, access, share, sa, disp, flags, tmpl); }, uwp_bad_handle);
 			g_uwp_open_broker_us = uwp_now_us() - t1 + 1;
 			return hb;
 		}
@@ -304,12 +331,18 @@ namespace
 	HANDLE uwp_FindFirstFileExW(LPCWSTR name, FINDEX_INFO_LEVELS level, LPVOID data, FINDEX_SEARCH_OPS op, LPVOID filter, DWORD flags)
 	{
 		const HANDLE h = ::FindFirstFileExW(name, level, data, op, filter, flags);
-		return h == INVALID_HANDLE_VALUE && uwp_access_denied() ? FindFirstFileExFromAppW(name, level, data, op, filter, flags) : h;
+		if (h != INVALID_HANDLE_VALUE || !uwp_access_denied())
+			return h;
+		return uwp_broker_retry([&] { return FindFirstFileExFromAppW(name, level, data, op, filter, flags); }, uwp_bad_handle);
 	}
 
 	BOOL uwp_GetFileAttributesExW(LPCWSTR name, GET_FILEEX_INFO_LEVELS level, LPVOID info)
 	{
-		return ::GetFileAttributesExW(name, level, info) || (uwp_access_denied() && GetFileAttributesExFromAppW(name, level, info));
+		if (::GetFileAttributesExW(name, level, info))
+			return TRUE;
+		if (!uwp_access_denied())
+			return FALSE;
+		return uwp_broker_retry([&] { return GetFileAttributesExFromAppW(name, level, info); }, uwp_false);
 	}
 
 	BOOL uwp_CreateDirectoryW_once(LPCWSTR name, LPSECURITY_ATTRIBUTES sa)
@@ -2467,6 +2500,8 @@ unsigned uwp_acl_counts(unsigned which)
 	case 5: return g_uwp_del_broker;
 	case 6: return g_uwp_del_last_error;
 	case 7: return uwp_security().count; // SIDs found (0 = permissions can't be added)
+	case 8: return g_uwp_broker_retried; // look-ups the broker refused and that were asked again
+	case 9: return g_uwp_broker_saved;   // of those, the ones a later try answered
 	default: return 0;
 	}
 }
