@@ -324,7 +324,6 @@ namespace uwp_netgame
 							continue;
 						}
 					}
-					const u64 t0 = get_system_time();
 					usz done = 0;
 					const u64 t0 = get_system_time();
 					while (done < len)
