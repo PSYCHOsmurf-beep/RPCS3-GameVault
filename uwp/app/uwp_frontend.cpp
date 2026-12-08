@@ -4208,6 +4208,38 @@ namespace uwp_frontend
 			list->Release();
 		}
 
+		// Game Vault 12-08 (bizzle6791 10-28: one combo back to Game Vault in every emulator): Menu + LB + RB without View,
+		// held 2 s, stops the game; its end goes back to Game Vault (on_emulation_stopped). Test: LocalState/rpcs3/gv_leave.txt
+		{
+			static std::chrono::steady_clock::time_point quick_since{};
+			static bool quick_fired = false;
+			static u32 quick_poll = 0;
+			const u32 quick = gp_menu | gp_lb | gp_rb;
+			bool test = false;
+			if (++quick_poll % 30 == 0 && fs::is_file(fs::get_config_dir() + "gv_leave.txt"))
+			{
+				fs::remove_file(fs::get_config_dir() + "gv_leave.txt");
+				test = true;
+			}
+			const auto now_q = std::chrono::steady_clock::now();
+			if ((raw & quick) == quick && !(raw & gp_view))
+			{
+				if (quick_since == std::chrono::steady_clock::time_point{})
+					quick_since = now_q;
+			}
+			else
+			{
+				quick_since = {};
+				quick_fired = false;
+			}
+			if (test || (!quick_fired && quick_since != std::chrono::steady_clock::time_point{} && now_q - quick_since > std::chrono::milliseconds(2000)))
+			{
+				quick_fired = true;
+				ui_log.notice("UI: Menu + LB + RB held%s, back to Game Vault", test ? " (gv_leave.txt)" : "");
+				g_host.run_on_main([]() { Emu.GracefulShutdown(false, true); });
+				return false;
+			}
+		}
 		if ((raw & (gp_view | gp_menu)) != (gp_view | gp_menu))
 		{
 			since = {};
