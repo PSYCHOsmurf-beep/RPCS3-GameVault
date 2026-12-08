@@ -516,6 +516,13 @@ DWORD WINAPI uwp_xinput_get_state(DWORD user_index, XINPUT_STATE* state)
 			map(gp_dpad_down, XINPUT_GAMEPAD_DPAD_DOWN);
 			map(gp_dpad_left, XINPUT_GAMEPAD_DPAD_LEFT);
 			map(gp_dpad_right, XINPUT_GAMEPAD_DPAD_RIGHT);
+			// the real controller's bumpers, stick clicks and triggers stay usable next to scripted presses
+			map(gp_left_shoulder, XINPUT_GAMEPAD_LEFT_SHOULDER);
+			map(gp_right_shoulder, XINPUT_GAMEPAD_RIGHT_SHOULDER);
+			map(gp_left_thumb, XINPUT_GAMEPAD_LEFT_THUMB);
+			map(gp_right_thumb, XINPUT_GAMEPAD_RIGHT_THUMB);
+			state->Gamepad.bLeftTrigger = std::max(state->Gamepad.bLeftTrigger, to_trigger(r.left_trigger));
+			state->Gamepad.bRightTrigger = std::max(state->Gamepad.bRightTrigger, to_trigger(r.right_trigger));
 			state->Gamepad.sThumbLX = to_thumb(r.left_x);
 			state->Gamepad.sThumbLY = to_thumb(r.left_y);
 			state->Gamepad.sThumbRX = to_thumb(r.right_x);
