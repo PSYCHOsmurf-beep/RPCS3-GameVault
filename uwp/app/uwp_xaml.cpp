@@ -1828,6 +1828,7 @@ namespace uwp_xaml
 			// ---- Tick ----
 			void tick()
 			{
+				uwp_xaml::open_pending_link();
 				fit_game_picture();
 
 				if (uwp_frontend::model_ready())
@@ -2249,7 +2250,31 @@ namespace uwp_xaml
 		g_pause_requested = true;
 	}
 
+	// Game Vault 12-08: Launcher.LaunchUriAsync only works on the window's (XAML) thread; from the emulator thread,
+	// where a game's end is seen, it failed with 0x8000000e and Game Vault never came back. open_link queues the link
+	// and the UI timer (tick) opens it.
+	static std::mutex s_link_lock;
+	static std::string s_link_pending;
+	static void open_link_now(const std::string& url);
+
 	void open_link(const std::string& url)
+	{
+		std::lock_guard lock(s_link_lock);
+		s_link_pending = url;
+	}
+
+	void open_pending_link()
+	{
+		std::string url;
+		{
+			std::lock_guard lock(s_link_lock);
+			url = std::exchange(s_link_pending, {});
+		}
+		if (!url.empty())
+			open_link_now(url);
+	}
+
+	static void open_link_now(const std::string& url)
 	{
 		std::wstring wide(url.size() + 1, L'\0');
 		wide.resize(MultiByteToWideChar(CP_UTF8, 0, url.data(), static_cast<int>(url.size()), wide.data(), static_cast<int>(wide.size())));
