@@ -81,6 +81,10 @@ std::string g_cfg_defaults;
 
 #ifdef RPCS3_UWP
 std::string g_uwp_config_override_path; // set by the app
+
+// RPCS3 for Game Vault: Utilities/File.cpp asks the broker again about a refused look-up only while a game runs
+extern bool (*g_uwp_broker_retry_allowed)();
+[[maybe_unused]] static const bool s_uwp_broker_retry_hook = (g_uwp_broker_retry_allowed = [] { return Emu.IsRunning() || Emu.IsPaused(); }, true);
 #endif
 
 atomic_t<u64> g_watchdog_hold_ctr{0};
