@@ -55,6 +55,13 @@ extern "C"
 thread_local unsigned long long g_uwp_open_plain_us = 0, g_uwp_open_broker_us = 0;
 unsigned uwp_acl_counts(unsigned which);
 
+// RPCS3 for Game Vault: set by the emulator (System.cpp); true while a game runs. Refused broker look-ups are only
+// asked again then (see uwp_broker_retry).
+bool (*g_uwp_broker_retry_allowed)() = nullptr;
+
+#include "util/logs.hpp"
+LOG_CHANNEL(uwp_fs_log, "UWP FS");
+
 namespace
 {
 	unsigned long long uwp_now_us()
@@ -268,19 +275,40 @@ namespace
 	// 6:58 (Xbox 2026-12-08); sys_fs_stat has no answer for that error and the game stopped with "unknown error Access
 	// violation". Read-only look-ups (stat, folder listing, opens for reading) refused by the broker are asked again up
 	// to 3 times, 20/40/80 ms apart: a path that is really off limits costs 140 ms more, writes are never retried.
-	std::atomic<unsigned> g_uwp_broker_retried{0}, g_uwp_broker_saved{0};
+	// Only while a game runs: at startup RPCS3 looks at about 32 paths the broker always refuses, and asking each of
+	// them again took startup from 9 s to 35 s (build 1690). Every refusal is logged with its path (capped).
+	std::atomic<unsigned> g_uwp_broker_retried{0}, g_uwp_broker_saved{0}, g_uwp_broker_logged{0};
 
 	template <typename F, typename P>
-	auto uwp_broker_retry(F&& call, P failed)
+	auto uwp_broker_retry(LPCWSTR name, F&& call, P failed)
 	{
 		auto r = call();
-		for (DWORD i = 1; i <= 3 && failed(r) && uwp_access_denied(); i++)
+		if (!failed(r) || !uwp_access_denied())
+			return r;
+
+		const bool retry = g_uwp_broker_retry_allowed && g_uwp_broker_retry_allowed();
+		DWORD tries = 0;
+		for (; retry && tries < 3 && failed(r) && uwp_access_denied();)
 		{
+			tries++;
 			g_uwp_broker_retried++;
-			Sleep(10u << i); // 20, 40, 80 ms
+			Sleep(10u << tries); // 20, 40, 80 ms
 			r = call();
 			if (!failed(r))
 				g_uwp_broker_saved++;
+		}
+
+		if (g_uwp_broker_logged++ < 200)
+		{
+			// Logging must not change the error the caller reads next
+			const DWORD err = GetLastError();
+			if (!retry)
+				uwp_fs_log.notice("UWP broker refused (no game running, not asked again): %s", wchar_to_utf8(name));
+			else if (!failed(r))
+				uwp_fs_log.warning("UWP broker refused, answered on try %u of 3 more: %s", tries, wchar_to_utf8(name));
+			else
+				uwp_fs_log.warning("UWP broker refused, still refused after %u more tries (error %u): %s", tries, err, wchar_to_utf8(name));
+			SetLastError(err);
 		}
 		return r;
 	}
@@ -320,7 +348,7 @@ namespace
 			else if (creating || (access & (GENERIC_WRITE | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE)) || disp == TRUNCATE_EXISTING)
 				hb = CreateFileFromAppW(name, access, share, sa, disp, flags, tmpl);
 			else
-				hb = uwp_broker_retry([&] { return CreateFileFromAppW(name, access, share, sa, disp, flags, tmpl); }, uwp_bad_handle);
+				hb = uwp_broker_retry(name, [&] { return CreateFileFromAppW(name, access, share, sa, disp, flags, tmpl); }, uwp_bad_handle);
 			g_uwp_open_broker_us = uwp_now_us() - t1 + 1;
 			return hb;
 		}
@@ -333,7 +361,7 @@ namespace
 		const HANDLE h = ::FindFirstFileExW(name, level, data, op, filter, flags);
 		if (h != INVALID_HANDLE_VALUE || !uwp_access_denied())
 			return h;
-		return uwp_broker_retry([&] { return FindFirstFileExFromAppW(name, level, data, op, filter, flags); }, uwp_bad_handle);
+		return uwp_broker_retry(name, [&] { return FindFirstFileExFromAppW(name, level, data, op, filter, flags); }, uwp_bad_handle);
 	}
 
 	BOOL uwp_GetFileAttributesExW(LPCWSTR name, GET_FILEEX_INFO_LEVELS level, LPVOID info)
@@ -342,7 +370,7 @@ namespace
 			return TRUE;
 		if (!uwp_access_denied())
 			return FALSE;
-		return uwp_broker_retry([&] { return GetFileAttributesExFromAppW(name, level, info); }, uwp_false);
+		return uwp_broker_retry(name, [&] { return GetFileAttributesExFromAppW(name, level, info); }, uwp_false);
 	}
 
 	BOOL uwp_CreateDirectoryW_once(LPCWSTR name, LPSECURITY_ATTRIBUTES sa)
